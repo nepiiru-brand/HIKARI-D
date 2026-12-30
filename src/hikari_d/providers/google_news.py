@@ -8,6 +8,7 @@ from email.utils import parsedate_to_datetime
 
 import httpx
 
+from .. import i18n
 from ..config import ProviderConfig
 from ..models import SearchResult
 from ..util import collapse_ws, short_hash, strip_tags
@@ -17,8 +18,11 @@ from .base import Provider, ProviderContext, ProviderError
 class GoogleNewsProvider(Provider):
     id = "google-news"
     name = "Google News"
-    description = "Google News RSS のニュース検索（APIキー不要）"
     default_enabled = True
+
+    @property
+    def description(self) -> str:
+        return i18n.t("news_desc")
 
     async def search(
         self, query: str, limit: int, cfg: ProviderConfig, ctx: ProviderContext
@@ -32,15 +36,15 @@ class GoogleNewsProvider(Provider):
         try:
             resp = await ctx.http.get("https://news.google.com/rss/search", params=params)
         except httpx.HTTPError as exc:
-            raise ProviderError(f"Google News への接続に失敗しました: {exc}") from exc
+            raise ProviderError(i18n.t("news_connect", exc=exc)) from exc
         if resp.status_code == 429:
-            raise ProviderError("Google News にレート制限されました (HTTP 429)")
+            raise ProviderError(i18n.t("news_rate"))
         if resp.status_code != 200:
-            raise ProviderError(f"Google News が HTTP {resp.status_code} を返しました")
+            raise ProviderError(i18n.t("news_status", code=resp.status_code))
         try:
             root = ET.fromstring(resp.content)
         except ET.ParseError as exc:
-            raise ProviderError("Google News の RSS を解析できませんでした") from exc
+            raise ProviderError(i18n.t("news_parse")) from exc
 
         results: list[SearchResult] = []
         for rank, item in enumerate(root.findall("./channel/item")[:limit]):

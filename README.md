@@ -48,6 +48,7 @@ The main capabilities and strengths of this project:
 * **Partial match + typo-tolerant search** — Manual data matches partial matches plus minor typos like `Spiitzz`→`Spitz` (Damerau–Levenshtein distance) and notation variants like `すぴっつ`→`スピッツ`.
 * **Live search** — When you stop typing in the search box, a search runs automatically after about 0.4 seconds. No need to press `Enter`.
 * **Swappable web search** — In addition to keyless Wikipedia / Google News, you can enable Brave / Tavily / SearXNG by configuring an API key or URL.
+* **Japanese / English UI** — The TUI switches language at runtime with the `l` key (or the language selector in the `F2` settings). The choice is persisted to `config.json`; the default (`auto`) follows the OS locale.
 * **Server starts inside the TUI** — REST + MCP listen on the configured port simultaneously. Headless startup is also possible with `hikari serve`.
 * **Skill distributed via three routes** — File export (`.opencode/skills` / `.claude/skills`, etc.), the `hikari://skill` resource, and the MCP Skills extension.
 * **Cross-platform design** — Developed and tested on Windows 11. Linux runs pytest + ruff in CI.
@@ -197,7 +198,8 @@ uv run hikari sources                      # list sources
 | `a` or `Ctrl+N` | Open the add-manual-note modal (`Ctrl+N` works even when the search box has focus) |
 | `e` | Edit the selected manual note (web results are not editable) |
 | `d` | Delete the selected manual note (confirmation modal; `y` / `Enter` to confirm, `n` / `Esc` to cancel) |
-| `s` or `F2` | Settings modal (host, port, autostart, default limit, cache TTL, body-fetch engine, web provider enabling and API keys) |
+| `l` | Toggle the display language between Japanese and English (saved to `config.json`; ignored while a modal is open, and typed as text while the search box has focus) |
+| `s` or `F2` | Settings modal (host, port, autostart, default limit, cache TTL, body-fetch engine, display language, web provider enabling and API keys) |
 | `r` | Reload data and sources; re-runs the search if one was already performed (reflects `data/*.json` edits made in an external editor) |
 | `Ctrl+R` | Restart the server (starts it if it is stopped) |
 | `F1` | Help (connection URLs and the key list) |
@@ -207,7 +209,7 @@ uv run hikari sources                      # list sources
 #### Modal operations
 
 * **Add/edit note**: source (the `<name>` in `data/<name>.json`), title, tags (comma-separated), URL (optional), body (`TextArea`). Press `Enter` on the single-line fields, or `Ctrl+S` / the save button to save. `Esc` cancels. Title and body are required; URL must be `http(s)://` only.
-* **Settings**: `Save (Ctrl+S)` or `Ctrl+S` saves to `config.json`. Entering an API key automatically checks the provider's enable box. If the key and the enable check are not both set, or the port is outside 1–65535, an error is shown and the modal stays open. After saving, if the server is running or autostart is enabled, the server restarts and the new port, paths, and skill content are applied.
+* **Settings**: `Save (Ctrl+S)` or `Ctrl+S` saves to `config.json`. Entering an API key automatically checks the provider's enable box. If the key and the enable check are not both set, or the port is outside 1–65535, an error is shown and the modal stays open. After saving, if the server is running or autostart is enabled, the server restarts and the new port, paths, and skill content are applied. The display language (`auto` / Japanese / English) can also be changed here and is applied immediately on save.
 * **Confirmation**: only for destructive actions (delete).
 
 #### Behavior notes
@@ -553,6 +555,7 @@ Copy-Item config.example.json config.json
 | `server.mcp_path` | `/mcp` | Path for MCP Streamable HTTP |
 | `server.api_prefix` | `/api` | Prefix for the REST API |
 | `server.autostart` | `true` | Whether to start the server along with the TUI |
+| `ui.language` | `auto` | TUI display language: `auto` (follows the OS locale, falls back to `ja`) / `ja` / `en`. Changed with the `l` key or in the `F2` settings |
 | `providers.<id>.enabled` | See table above | Source enabled state (synced with the TUI's left pane / settings) |
 | `providers.<id>.limit` | `5` | Minimum items requested from that provider (1–20) |
 | `providers.<id>.api_key` / `base_url` | `""` | Keys for Brave / Tavily, URL for SearXNG |
@@ -605,11 +608,12 @@ For large projects, this helps developers and contributors grasp the big picture
 │   ├── config.py           #   config.json load, validation, thread-safe replacement
 │   ├── models.py           #   Pydantic models (SearchResult / SearchResponse / SourceInfo, etc.)
 │   ├── util.py / cache.py / web.py
+│   ├── i18n.py             #   ja/en string tables and runtime language switching
 │   ├── providers/          #   base, wikipedia, google_news, brave, tavily, searxng
 │   ├── server/api.py       #   FastAPI (REST routes first, then MCP mounted at "/")
 │   ├── server/mcp_server.py#   MCPServer tools, resources, Skills extension
 │   ├── server/manager.py   #   Start/stop uvicorn in a background thread (log at .cache/server.log)
-│   ├── tui/                #   app.py, screens.py, widgets.py, styles.tcss (Textual 8.2.8)
+│   ├── tui/                #   app.py, screens.py, widgets.py, translate.py, styles.tcss (Textual 8.2.8)
 │   └── skill/SKILL.md      #   Skill template for agents
 ├── tests/                  # Tests (test_store / test_core / test_providers / test_web / test_api / test_mcp / test_tui / test_fuzzy)
 ├── config.example.json     # Configuration template
@@ -630,7 +634,7 @@ How to run development and tests in a local environment.
 
 ```powershell
 uv sync --extra dev          # Runtime + test dependencies (pytest)
-uv run pytest                # 59 tests (no network needed. HTTP uses MockTransport / a local server)
+uv run pytest                # 61 tests (no network needed. HTTP uses MockTransport / a local server)
 uvx ruff check src tests     # lint (E, F, I, UP, B)
 uv run hikari serve          # Start the development server (REST + MCP)
 ```
@@ -656,7 +660,7 @@ This repository's implementation is based on the following **web research / offi
 - With the default configuration (at the time: 2 manual sources + Wikipedia ja/en + Google News), a live search for `"MCP"`: **10 results / 692ms / no errors**; the second run was a cache hit (`cached: true`, 11ms).
 - Fuzzy / partial match for manual search: against local data, `Spiitzz` → `manual:spitz:overview` ranked 1st (~23ms with 4 manual sources); `Sptiz`, `すぴっつ`, `スピッツツ`, and `spitzband` also ranked `overview` 1st; `ろびんそん` ranked `manual:spitz:song-robinson` 1st. `zzz-not-found`, `存在しない語句XYZ`, `ミスチル`, and `microsoft` returned 0 results.
 - `read_url`: confirmed that `https://example.com` can be fetched with local extraction (engine `local`) and via `r.jina.ai` (engine `jina`) with title and body. Confirmed that direct access to `127.0.0.1` is rejected by the SSRF guard.
-- `uv run pytest`: all tests pass (currently 59). With `uv run hikari serve --port 18987`, `/api/health`, `/api/search`, and `/docs` returned 200. Connected to the stdio MCP (`python -m hikari_d mcp`) with an MCP `Client` and confirmed `search_info` and `add_note` work. For Streamable HTTP MCP, `test_mcp.py` verifies client connection, the Skills extension, and rejection of `Host: evil.example` with 421.
+- `uv run pytest`: all tests pass (currently 61). With `uv run hikari serve --port 18987`, `/api/health`, `/api/search`, and `/docs` returned 200. Connected to the stdio MCP (`python -m hikari_d mcp`) with an MCP `Client` and confirmed `search_info` and `add_note` work. For Streamable HTTP MCP, `test_mcp.py` verifies client connection, the Skills extension, and rejection of `Host: evil.example` with 421.
 - Whitespace query behavior: verified that internal spaces are kept as-is (`q` is encoded with `+` and the search succeeds), leading/trailing whitespace is stripped, and a whitespace-only query does not search and returns to the initial view.
 - Brave / Tavily / SearXNG have **not been live-verified with real API keys**. They are implemented according to the official documentation specs (endpoints, headers, response shapes, error codes) and verified with unit tests using `httpx.MockTransport`.
 
@@ -687,10 +691,11 @@ Planned work and known issues:
 * [x] TUI (source filtering, live search, note add/edit/delete)
 * [x] MCP (Streamable HTTP + stdio) / REST API / Skill distribution
 * [x] Typo-tolerant manual search (partial match, Damerau–Levenshtein, normalization)
-* [x] Automated tests (59 tests, no network needed) and GitHub Actions CI
+* [x] Automated tests (61 tests, no network needed) and GitHub Actions CI
 * [ ] Live verification of Brave / Tavily / SearXNG with real API keys
 * [ ] Local verification on macOS / Linux (CI is Linux only)
 * [x] Create English README
+* [x] Japanese / English TUI language switching (`l` key + settings screen, persisted to `config.json`)
 * [ ] Stabilization support for the MCP Skills extension (currently beta / provisional on the SDK side)
 
 See [Issues](https://github.com/nepiiru-brand/HIKARI-D/issues) for open problems and feature requests.
@@ -703,7 +708,7 @@ See [Issues](https://github.com/nepiiru-brand/HIKARI-D/issues) for open problems
 * **MCP Skills extension**: beta / provisional in SDK 2.x. Client-side support depends on the agent version (the Claude Code docs state v2.1.331+ is required).
 * **Search quality**: Manual data search supports partial match + typo tolerance (Damerau–Levenshtein, NFKC, kana normalization), but there is no morphological analysis, reading (furigana) estimation, or synonym expansion. Queries are passed to web search providers as-is, so typo tolerance is manual-data only. Japanese notation variants hit more easily if you add aliases to `tags` or the body.
 * **TUI display width**: 100×30 or larger is recommended. At 80×24 the result/detail panes get narrow and modal content requires scrolling.
-* **TUI keys**: While the search box has focus, character keys (`a`, `s`, etc.) are typed as input. `Ctrl+N` (add note), `F1` (help), `F2` (settings), and `Tab` (move focus) work even while typing.
+* **TUI keys**: While the search box has focus, character keys (`a`, `s`, `l`, etc.) are typed as input. `Ctrl+N` (add note), `F1` (help), `F2` (settings), and `Tab` (move focus) work even while typing. To toggle the language with `l`, move focus out of the search box first (`/` is not needed — `Tab` or arrow keys work).
 * **Config reflection**: If you edit `config.json` directly in an external editor, restart the TUI or re-save with `F2` (changes made from the screen are reflected immediately).
 
 ---
@@ -721,7 +726,7 @@ Bug reports, feature proposals, and pull requests are welcome!
 Before opening a PR, run the following and make sure **all tests pass**:
 
 ```bash
-uv run pytest                # all 59 tests must pass
+uv run pytest                # all 61 tests must pass
 uvx ruff check src tests     # no lint errors
 ```
 

@@ -11,6 +11,7 @@ from typing import Any
 
 from pydantic import BaseModel, Field, ValidationError
 
+from . import i18n
 from .util import atomic_write_json
 
 
@@ -68,6 +69,12 @@ class DefaultsConfig(BaseModel):
     limit: int = Field(default=10, ge=1, le=50)
 
 
+class UiConfig(BaseModel):
+    """UI settings. ``language`` is ``"auto"`` (OS language), ``"ja"`` or ``"en"``."""
+
+    language: str = "auto"
+
+
 def default_providers() -> dict[str, ProviderConfig]:
     return {
         "wikipedia-ja": ProviderConfig(enabled=True, lang="ja", limit=5),
@@ -89,6 +96,7 @@ class AppConfig(BaseModel):
     fetch: FetchConfig = Field(default_factory=FetchConfig)
     cache: CacheConfig = Field(default_factory=CacheConfig)
     defaults: DefaultsConfig = Field(default_factory=DefaultsConfig)
+    ui: UiConfig = Field(default_factory=UiConfig)
 
 
 def default_config() -> AppConfig:
@@ -108,7 +116,7 @@ def _deep_merge(base: dict[str, Any], override: dict[str, Any]) -> dict[str, Any
 def merge_config(raw: dict[str, Any]) -> AppConfig:
     """Merge a user config dict over the defaults and validate it."""
     if not isinstance(raw, dict):
-        raise ConfigError("config.json のトップレベルは JSON オブジェクトである必要があります")
+        raise ConfigError(i18n.t("err_config_top_level"))
     base = default_config().model_dump()
     merged = _deep_merge(base, raw)
     # Providers missing from the user file keep their defaults; unknown providers stay
@@ -116,7 +124,7 @@ def merge_config(raw: dict[str, Any]) -> AppConfig:
     try:
         return AppConfig.model_validate(merged)
     except ValidationError as exc:  # pragma: no cover - message formatting
-        raise ConfigError(f"config.json の内容が不正です: {exc}") from exc
+        raise ConfigError(i18n.t("err_config_invalid", exc=exc)) from exc
 
 
 def load_config(path: Path) -> AppConfig:
@@ -125,7 +133,7 @@ def load_config(path: Path) -> AppConfig:
     try:
         raw = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError) as exc:
-        raise ConfigError(f"config.json を読み込めません: {exc}") from exc
+        raise ConfigError(i18n.t("err_config_unreadable", exc=exc)) from exc
     return merge_config(raw)
 
 

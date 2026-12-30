@@ -1,11 +1,17 @@
 {
-  "name": "メモ",
-  "description": "手動で追加したメモ（TUI の a キーや add_note ツールで追記される）",
+  "name": "Memo",
+  "description": "Manually added notes (appended via the 'a' key in the TUI or the `add_note` tool) & 手動で追加したメモ(TUI の a キーや add_note ツールで追記される)",
   "items": [
     {
       "id": "welcome",
       "title": "HIKARI-D へようこそ",
       "content": "このファイルは data/*.json の手動データのサンプルです。TUI の左ペインで出典をオン/オフでき、検索結果は REST API (/api/search)・MCP ツール (search_info)・SKILL.md を通じてエージェントに渡せます。内容を編集したら保存するだけで、次の検索から反映されます。",
+      "tags": ["guide", "sample"]
+    },
+    {
+      "id": "welcome-en",
+      "title": "Welcome to HIKARI-D",
+      "content": "This file serves as a sample of the manual data located in `data/*.json`. You can toggle sources on or off via the left pane of the TUI; search results can then be passed to an agent through the REST API (`/api/search`), the MCP tool (`search_info`), or `SKILL.md`. Simply save your changes after editing, and they will be reflected in subsequent searches.",
       "tags": ["guide", "sample"]
     }
   ]

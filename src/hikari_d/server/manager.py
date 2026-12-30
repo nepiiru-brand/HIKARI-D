@@ -12,6 +12,7 @@ from typing import Any
 
 import uvicorn
 
+from .. import i18n
 from ..core import Core
 from .api import create_app
 
@@ -110,13 +111,13 @@ class ServerManager:
             cfg = self.core.config.server
             bind_error = check_bindable(cfg.host, cfg.port)
             if bind_error:
-                self.error = f"{cfg.host}:{cfg.port} をバインドできません: {bind_error}"
+                self.error = i18n.t("err_bind", host=cfg.host, port=cfg.port, detail=bind_error)
                 self.host, self.port = cfg.host, cfg.port
                 return False
             try:
                 app = create_app(self.core)
             except Exception as exc:  # noqa: BLE001
-                self.error = f"サーバーを構築できません: {exc}"
+                self.error = i18n.t("err_build_server", exc=exc)
                 return False
             try:
                 config = uvicorn.Config(
@@ -129,7 +130,7 @@ class ServerManager:
                 )
                 server = uvicorn.Server(config)
             except Exception as exc:  # noqa: BLE001
-                self.error = f"uvicorn を設定できません: {exc}"
+                self.error = i18n.t("err_uvicorn", exc=exc)
                 return False
             thread = threading.Thread(
                 target=self._run_server, args=(server,), name="hikari-server", daemon=True
@@ -151,9 +152,7 @@ class ServerManager:
                 self.error = None
                 return True
             if self._server is server:
-                self.error = self.error or (
-                    f"サーバーの起動に失敗しました。ログを確認してください: {self.log_file}"
-                )
+                self.error = self.error or i18n.t("err_start_failed", log=self.log_file)
                 self._stop_locked()
             return False
 
@@ -162,10 +161,10 @@ class ServerManager:
             asyncio.run(server.serve())
         except SystemExit as exc:
             if self.error is None:
-                self.error = f"サーバーが終了しました (exit={exc.code})。ログ: {self.log_file}"
+                self.error = i18n.t("err_server_exited", code=exc.code, log=self.log_file)
         except BaseException as exc:  # noqa: BLE001 - thread must never crash the app silently
             if self.error is None:
-                self.error = f"サーバーが異常終了しました: {exc}。ログ: {self.log_file}"
+                self.error = i18n.t("err_server_crashed", exc=exc, log=self.log_file)
             try:
                 self.log_file.parent.mkdir(parents=True, exist_ok=True)
                 with self.log_file.open("a", encoding="utf-8") as fh:
@@ -187,7 +186,7 @@ class ServerManager:
         ):
             thread.join(timeout=6.0)
             if thread.is_alive() and self.error is None:
-                self.error = "サーバーの停止がタイムアウトしました"
+                self.error = i18n.t("err_stop_timeout")
 
     def stop(self) -> None:
         with self._lock:

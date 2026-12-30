@@ -6,6 +6,7 @@ import os
 
 import httpx
 
+from .. import i18n
 from ..config import ProviderConfig
 from ..models import SearchResult
 from ..util import strip_tags
@@ -15,9 +16,12 @@ from .base import Provider, ProviderContext, ProviderError
 class SearxngProvider(Provider):
     id = "searxng"
     name = "SearXNG"
-    description = "SearXNG インスタンスの検索 API（base_url が必要。settings.yml で json 形式の有効化が必要）"
     default_enabled = False
     env_key = "HIKARI_SEARXNG_URL"
+
+    @property
+    def description(self) -> str:
+        return i18n.t("searx_desc")
 
     @staticmethod
     def _base_url(cfg: ProviderConfig) -> str:
@@ -26,9 +30,9 @@ class SearxngProvider(Provider):
     def available(self, cfg: ProviderConfig) -> tuple[bool, str | None]:
         base = self._base_url(cfg)
         if not base:
-            return False, "base_url 未設定 (providers.searxng.base_url か環境変数 HIKARI_SEARXNG_URL)"
+            return False, i18n.t("searx_avail_unset")
         if not base.startswith(("http://", "https://")):
-            return False, "base_url は http:// または https:// で始まる必要があります"
+            return False, i18n.t("searx_avail_scheme")
         return True, None
 
     async def search(
@@ -36,26 +40,24 @@ class SearxngProvider(Provider):
     ) -> list[SearchResult]:
         base = self._base_url(cfg)
         if not base:
-            raise ProviderError("SearXNG の base_url が設定されていません")
+            raise ProviderError(i18n.t("searx_no_url"))
         params: dict[str, object] = {"q": query, "format": "json", "pageno": 1}
         if cfg.lang:
             params["language"] = cfg.lang
         try:
             resp = await ctx.http.get(f"{base}/search", params=params, headers={"Accept": "application/json"})
         except httpx.HTTPError as exc:
-            raise ProviderError(f"SearXNG への接続に失敗しました: {exc}") from exc
+            raise ProviderError(i18n.t("searx_connect", exc=exc)) from exc
         if resp.status_code == 403:
-            raise ProviderError(
-                "SearXNG が JSON 形式を拒否しました (HTTP 403)。インスタンスの settings.yml の search.formats に json を追加してください"
-            )
+            raise ProviderError(i18n.t("searx_json_403"))
         if resp.status_code == 429:
-            raise ProviderError("SearXNG にレート制限されました (HTTP 429)")
+            raise ProviderError(i18n.t("searx_rate"))
         if resp.status_code != 200:
-            raise ProviderError(f"SearXNG が HTTP {resp.status_code} を返しました")
+            raise ProviderError(i18n.t("searx_status", code=resp.status_code))
         try:
             data = resp.json()
         except ValueError as exc:
-            raise ProviderError("SearXNG の応答が JSON ではありません") from exc
+            raise ProviderError(i18n.t("searx_not_json")) from exc
 
         items = data.get("results") or [] if isinstance(data, dict) else []
         results: list[SearchResult] = []

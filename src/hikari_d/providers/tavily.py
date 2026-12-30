@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import httpx
 
+from .. import i18n
 from ..config import ProviderConfig
 from ..models import SearchResult
 from .base import Provider, ProviderContext, ProviderError, resolve_secret
@@ -12,13 +13,16 @@ from .base import Provider, ProviderContext, ProviderError, resolve_secret
 class TavilyProvider(Provider):
     id = "tavily"
     name = "Tavily"
-    description = "Tavily Search API（LLM/エージェント向け Web 検索、APIキーが必要）"
     default_enabled = False
     env_key = "HIKARI_TAVILY_API_KEY"
 
+    @property
+    def description(self) -> str:
+        return i18n.t("tavily_desc")
+
     def available(self, cfg: ProviderConfig) -> tuple[bool, str | None]:
         if not resolve_secret(cfg, self.env_key):
-            return False, "APIキー未設定 (providers.tavily.api_key か環境変数 HIKARI_TAVILY_API_KEY)"
+            return False, i18n.t("tavily_avail")
         return True, None
 
     async def search(
@@ -26,7 +30,7 @@ class TavilyProvider(Provider):
     ) -> list[SearchResult]:
         key = resolve_secret(cfg, self.env_key)
         if not key:
-            raise ProviderError("Tavily APIキーが設定されていません")
+            raise ProviderError(i18n.t("tavily_no_key"))
         body = {
             "query": query,
             "max_results": max(1, min(limit, 20)),
@@ -38,13 +42,13 @@ class TavilyProvider(Provider):
         try:
             resp = await ctx.http.post("https://api.tavily.com/search", json=body, headers=headers)
         except httpx.HTTPError as exc:
-            raise ProviderError(f"Tavily への接続に失敗しました: {exc}") from exc
+            raise ProviderError(i18n.t("tavily_connect", exc=exc)) from exc
         if resp.status_code == 401:
-            raise ProviderError("Tavily APIキーが無効です (HTTP 401)")
+            raise ProviderError(i18n.t("tavily_auth"))
         if resp.status_code == 429:
-            raise ProviderError("Tavily のレート制限です (HTTP 429)")
+            raise ProviderError(i18n.t("tavily_rate"))
         if resp.status_code in (432, 433):
-            raise ProviderError(f"Tavily の利用上限に達しました (HTTP {resp.status_code})")
+            raise ProviderError(i18n.t("tavily_limit", code=resp.status_code))
         if resp.status_code != 200:
             detail = ""
             try:
@@ -52,11 +56,11 @@ class TavilyProvider(Provider):
                 detail = f": {err}" if err else ""
             except ValueError:
                 pass
-            raise ProviderError(f"Tavily が HTTP {resp.status_code} を返しました{detail}")
+            raise ProviderError(i18n.t("tavily_status", code=resp.status_code, detail=detail))
         try:
             data = resp.json()
         except ValueError as exc:
-            raise ProviderError("Tavily の応答が JSON ではありません") from exc
+            raise ProviderError(i18n.t("tavily_not_json")) from exc
 
         items = data.get("results") or [] if isinstance(data, dict) else []
         results: list[SearchResult] = []

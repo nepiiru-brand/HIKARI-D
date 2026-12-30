@@ -6,6 +6,9 @@
     "api_prefix": "/api",
     "autostart": true
   },
+  "ui": {
+    "language": "auto"
+  },
   "providers": {
     "wikipedia-ja": {
       "enabled": true,

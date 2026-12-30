@@ -6,6 +6,7 @@ from urllib.parse import quote
 
 import httpx
 
+from .. import i18n
 from ..config import ProviderConfig
 from ..models import SearchResult
 from ..util import strip_tags
@@ -18,13 +19,18 @@ class WikipediaProvider(Provider):
     def __init__(self, lang: str = "ja"):
         self.default_lang = lang
         self.id = f"wikipedia-{lang}"
-        if lang == "ja":
-            self.name = "Wikipedia (日本語)"
-        elif lang == "en":
-            self.name = "Wikipedia (English)"
-        else:
-            self.name = f"Wikipedia ({lang})"
-        self.description = f"{lang}.wikipedia.org の記事検索（APIキー不要）"
+
+    @property
+    def name(self) -> str:
+        if self.default_lang == "ja":
+            return i18n.t("wp_name_ja")
+        if self.default_lang == "en":
+            return "Wikipedia (English)"
+        return f"Wikipedia ({self.default_lang})"
+
+    @property
+    def description(self) -> str:
+        return i18n.t("wp_desc", lang=self.default_lang)
 
     async def search(
         self, query: str, limit: int, cfg: ProviderConfig, ctx: ProviderContext
@@ -43,18 +49,18 @@ class WikipediaProvider(Provider):
         try:
             resp = await ctx.http.get(api_url, params=params, headers={"Accept": "application/json"})
         except httpx.HTTPError as exc:
-            raise ProviderError(f"Wikipedia への接続に失敗しました: {exc}") from exc
+            raise ProviderError(i18n.t("wp_connect", exc=exc)) from exc
         if resp.status_code == 429:
-            raise ProviderError("Wikipedia にレート制限されました (HTTP 429)。少し待って再試行してください")
+            raise ProviderError(i18n.t("wp_rate"))
         if resp.status_code != 200:
-            raise ProviderError(f"Wikipedia が HTTP {resp.status_code} を返しました")
+            raise ProviderError(i18n.t("wp_status", code=resp.status_code))
         try:
             data = resp.json()
         except ValueError as exc:
-            raise ProviderError("Wikipedia の応答が JSON ではありません") from exc
+            raise ProviderError(i18n.t("wp_not_json")) from exc
         if isinstance(data, dict) and data.get("error"):
             err = data["error"]
-            raise ProviderError(f"Wikipedia API エラー: {err.get('info') or err.get('code')}")
+            raise ProviderError(i18n.t("wp_api_error", err=err.get("info") or err.get("code")))
 
         hits = ((data.get("query") or {}).get("search") or []) if isinstance(data, dict) else []
         results: list[SearchResult] = []

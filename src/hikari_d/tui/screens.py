@@ -11,10 +11,34 @@ from textual.containers import Horizontal, Vertical, VerticalScroll
 from textual.screen import ModalScreen
 from textual.widgets import Button, Checkbox, Input, Label, Select, Static, TextArea
 
+from .. import i18n
 from ..config import AppConfig, ProviderConfig
 from ..models import ManualItem
 from ..store import validate_source_stem
 from ..util import normalize_tags
+from .translate import translate_bindings
+
+# (binding.key, binding.action) -> i18n key for modal-screen footer descriptions.
+_CONFIRM_DESCRIPTIONS: dict[tuple[str, str], str] = {
+    ("escape", "cancel"): "binding_cancel",
+    ("n", "cancel"): "binding_no",
+    ("y", "confirm"): "binding_yes",
+}
+_SAVE_DESCRIPTIONS: dict[tuple[str, str], str] = {
+    ("escape", "cancel"): "binding_cancel",
+    ("ctrl+s", "save"): "binding_save",
+}
+_HELP_DESCRIPTIONS: dict[tuple[str, str], str] = {
+    ("escape,enter,q,f1", "close"): "binding_close",
+}
+
+
+def _lang_options() -> list[tuple[str, str]]:
+    return [
+        (i18n.t("settings_lang_auto"), "auto"),
+        (i18n.t("lang_ja_name"), "ja"),
+        (i18n.t("lang_en_name"), "en"),
+    ]
 
 
 # ====================================================================== confirm
@@ -25,18 +49,19 @@ class ConfirmScreen(ModalScreen[bool]):
         Binding("y", "confirm", "はい", show=False),
     ]
 
-    def __init__(self, message: str, *, confirm_label: str = "削除する") -> None:
+    def __init__(self, message: str, *, confirm_label: str | None = None) -> None:
         super().__init__()
         self.message = message
-        self.confirm_label = confirm_label
+        self.confirm_label = confirm_label or i18n.t("confirm_delete_label")
+        translate_bindings(self, _CONFIRM_DESCRIPTIONS, i18n.t)
 
     def compose(self) -> ComposeResult:
         with Vertical(id="confirm-box"):
-            yield Static("確認", id="confirm-title", markup=False)
+            yield Static(i18n.t("confirm_title"), id="confirm-title", markup=False)
             yield Static(self.message, id="confirm-message", markup=False)
             with Horizontal(id="confirm-buttons"):
                 yield Button(self.confirm_label, variant="error", id="ok")
-                yield Button("キャンセル", variant="default", id="cancel")
+                yield Button(i18n.t("binding_cancel"), variant="default", id="cancel")
 
     def on_mount(self) -> None:
         self.query_one("#cancel", Button).focus()
@@ -72,6 +97,7 @@ class ItemEditorScreen(ModalScreen[dict[str, Any] | None]):
         self.default_source = default_source
         self.manual_sources = manual_sources or []
         self.reserved_names = {name.casefold() for name in (reserved_names or [])}
+        translate_bindings(self, _SAVE_DESCRIPTIONS, i18n.t)
 
     def compose(self) -> ComposeResult:
         is_edit = self.existing is not None
@@ -84,30 +110,33 @@ class ItemEditorScreen(ModalScreen[dict[str, Any] | None]):
         else:
             stem = self.default_source
             title = tags = url = content = ""
-        hint = (
-            "既存のソース: " + ", ".join(self.manual_sources)
-            if self.manual_sources
-            else "新規ファイル data/<名前>.json を作成します"
-        )
+        if self.manual_sources:
+            hint = i18n.t("editor_hint_existing", sources=", ".join(self.manual_sources))
+        else:
+            hint = i18n.t("editor_hint_new")
         with Vertical(id="editor-box"):
-            yield Static("メモを編集" if is_edit else "メモを追加", id="editor-title", markup=False)
+            yield Static(
+                i18n.t("editor_title_edit" if is_edit else "editor_title_add"),
+                id="editor-title",
+                markup=False,
+            )
             with VerticalScroll(id="editor-scroll"):
-                yield Label("ソース (data/<名前>.json)")
+                yield Label(i18n.t("editor_label_source"))
                 yield Input(value=stem, id="item-source", placeholder="notes", disabled=is_edit)
                 if not is_edit:
                     yield Static(hint, id="editor-source-hint", classes="hint", markup=False)
-                yield Label("タイトル")
-                yield Input(value=title, id="item-title", placeholder="タイトル (必須)")
-                yield Label("タグ (カンマ区切り)")
-                yield Input(value=tags, id="item-tags", placeholder="例: ai, memo")
-                yield Label("URL (任意)")
+                yield Label(i18n.t("editor_label_title"))
+                yield Input(value=title, id="item-title", placeholder=i18n.t("editor_ph_title"))
+                yield Label(i18n.t("editor_label_tags"))
+                yield Input(value=tags, id="item-tags", placeholder=i18n.t("editor_ph_tags"))
+                yield Label(i18n.t("editor_label_url"))
                 yield Input(value=url, id="item-url", placeholder="https://...")
-                yield Label("本文 (必須)")
+                yield Label(i18n.t("editor_label_body"))
                 yield TextArea(content, id="item-content", soft_wrap=True, show_line_numbers=False)
             yield Static("", id="editor-error", markup=False)
             with Horizontal(id="editor-buttons"):
-                yield Button("保存 (Ctrl+S)", variant="primary", id="save")
-                yield Button("キャンセル (Esc)", variant="default", id="cancel")
+                yield Button(i18n.t("editor_save"), variant="primary", id="save")
+                yield Button(i18n.t("editor_cancel"), variant="default", id="cancel")
 
     def on_mount(self) -> None:
         self.query_one("#item-title", Input).focus()
@@ -132,11 +161,11 @@ class ItemEditorScreen(ModalScreen[dict[str, Any] | None]):
         url = self.query_one("#item-url", Input).value.strip()
         source_raw = self.query_one("#item-source", Input).value.strip()
         if not title:
-            raise ValueError("タイトルを入力してください")
+            raise ValueError(i18n.t("editor_err_title"))
         if not content:
-            raise ValueError("本文を入力してください")
+            raise ValueError(i18n.t("editor_err_body"))
         if url and not url.lower().startswith(("http://", "https://")):
-            raise ValueError("URL は http:// または https:// で始めてください")
+            raise ValueError(i18n.t("editor_err_url"))
         if is_edit and self.existing is not None:
             source = self.existing.source
             item_id: str | None = self.existing.id
@@ -146,7 +175,7 @@ class ItemEditorScreen(ModalScreen[dict[str, Any] | None]):
             except ValueError as exc:
                 raise ValueError(str(exc)) from exc
             if stem.casefold() in self.reserved_names:
-                raise ValueError(f"「{stem}」は Web プロバイダのIDです。別のソース名を使ってください")
+                raise ValueError(i18n.t("editor_err_reserved", stem=stem))
             source = f"manual:{stem}"
             item_id = None
         return {
@@ -180,6 +209,7 @@ class SettingsScreen(ModalScreen[AppConfig | None]):
     def __init__(self, config: AppConfig) -> None:
         super().__init__()
         self._config = config.model_copy(deep=True)
+        translate_bindings(self, _SAVE_DESCRIPTIONS, i18n.t)
 
     def _provider_cfg(self, pid: str) -> ProviderConfig:
         return self._config.providers.get(pid) or ProviderConfig()
@@ -190,77 +220,69 @@ class SettingsScreen(ModalScreen[AppConfig | None]):
         tavily = self._provider_cfg("tavily")
         searx = self._provider_cfg("searxng")
         reader = cfg.fetch.reader if cfg.fetch.reader in ("auto", "local", "jina") else "auto"
+        language = cfg.ui.language if cfg.ui.language in ("auto", "ja", "en") else "auto"
         with Vertical(id="settings-box"):
-            yield Static("設定", id="settings-title", markup=False)
+            yield Static(i18n.t("settings_title"), id="settings-title", markup=False)
             with VerticalScroll(id="settings-scroll"):
-                yield Label("サーバー", classes="section")
-                yield Label("ホスト (listen アドレス)")
-                yield Input(value=cfg.server.host, id="set-host")
-                yield Label("ポート (REST API と MCP HTTP で共用 / 1-65535)")
-                yield Input(value=str(cfg.server.port), id="set-port", type="integer")
-                yield Checkbox("TUI 起動時にサーバーも起動する", value=cfg.server.autostart, id="set-autostart")
-                yield Static(
-                    "REST は /api/... 、MCP は /mcp で待ち受けます（パスは config.json の server.api_prefix / server.mcp_path で変更）。",
-                    classes="hint",
-                    markup=False,
-                )
+                yield Label(i18n.t("settings_section_display"), classes="section")
+                yield Label(i18n.t("settings_label_language"))
+                yield Select(_lang_options(), value=language, allow_blank=False, id="set-language")
 
-                yield Label("検索", classes="section")
-                yield Label("既定の最大件数 (1-50)")
+                yield Label(i18n.t("settings_section_server"), classes="section")
+                yield Label(i18n.t("settings_label_host"))
+                yield Input(value=cfg.server.host, id="set-host")
+                yield Label(i18n.t("settings_label_port"))
+                yield Input(value=str(cfg.server.port), id="set-port", type="integer")
+                yield Checkbox(i18n.t("settings_autostart"), value=cfg.server.autostart, id="set-autostart")
+                yield Static(i18n.t("settings_hint_rest"), classes="hint", markup=False)
+
+                yield Label(i18n.t("settings_section_search"), classes="section")
+                yield Label(i18n.t("settings_label_limit"))
                 yield Input(value=str(cfg.defaults.limit), id="set-limit", type="integer")
-                yield Label("Web 検索キャッシュ TTL 秒 (0 で無効)")
+                yield Label(i18n.t("settings_label_ttl"))
                 yield Input(value=str(cfg.cache.ttl_sec), id="set-cache-ttl", type="integer")
-                yield Label("本文取得エンジン (read_url / /api/fetch)")
+                yield Label(i18n.t("settings_label_reader"))
                 yield Select(
                     [
-                        ("auto — ローカル抽出、失敗・短い場合は Jina Reader", "auto"),
-                        ("local — ローカル抽出のみ", "local"),
-                        ("jina — Jina Reader のみ", "jina"),
+                        (i18n.t("settings_reader_auto"), "auto"),
+                        (i18n.t("settings_reader_local"), "local"),
+                        (i18n.t("settings_reader_jina"), "jina"),
                     ],
                     value=reader,
                     allow_blank=False,
                     id="set-reader",
                 )
 
-                yield Label("Web プロバイダ", classes="section")
-                yield Static(
-                    "APIキーは config.json に保存されます（環境変数 HIKARI_BRAVE_API_KEY / HIKARI_TAVILY_API_KEY が優先）。"
-                    "キーを入力すると有効チェックが自動で入ります。",
-                    classes="hint",
-                    markup=False,
-                )
-                yield Checkbox("Brave Search を有効にする", value=bool(brave.enabled), id="set-brave-enabled")
-                yield Label("Brave APIキー")
+                yield Label(i18n.t("settings_section_providers"), classes="section")
+                yield Static(i18n.t("settings_hint_keys"), classes="hint", markup=False)
+                yield Checkbox(i18n.t("settings_brave_enabled"), value=bool(brave.enabled), id="set-brave-enabled")
+                yield Label(i18n.t("settings_brave_key"))
                 yield Input(
                     value=brave.api_key or "",
                     id="set-brave-key",
                     password=True,
-                    placeholder="環境変数 HIKARI_BRAVE_API_KEY でも可",
+                    placeholder=i18n.t("settings_ph_brave_key"),
                 )
-                yield Checkbox("Tavily を有効にする", value=bool(tavily.enabled), id="set-tavily-enabled")
-                yield Label("Tavily APIキー")
+                yield Checkbox(i18n.t("settings_tavily_enabled"), value=bool(tavily.enabled), id="set-tavily-enabled")
+                yield Label(i18n.t("settings_tavily_key"))
                 yield Input(
                     value=tavily.api_key or "",
                     id="set-tavily-key",
                     password=True,
-                    placeholder="環境変数 HIKARI_TAVILY_API_KEY でも可",
+                    placeholder=i18n.t("settings_ph_tavily_key"),
                 )
-                yield Checkbox("SearXNG を有効にする", value=bool(searx.enabled), id="set-searxng-enabled")
-                yield Label("SearXNG base_url (JSON API が有効なインスタンス)")
+                yield Checkbox(i18n.t("settings_searxng_enabled"), value=bool(searx.enabled), id="set-searxng-enabled")
+                yield Label(i18n.t("settings_searxng_url"))
                 yield Input(
                     value=searx.base_url or "",
                     id="set-searxng-url",
                     placeholder="https://searx.example.com",
                 )
-                yield Static(
-                    "※ ソースの検索 ON/OFF はメイン画面の左ペイン（Space）でも切り替えられます。",
-                    classes="hint",
-                    markup=False,
-                )
+                yield Static(i18n.t("settings_hint_source_toggle"), classes="hint", markup=False)
             yield Static("", id="settings-error", markup=False)
             with Horizontal(id="settings-buttons"):
-                yield Button("保存 (Ctrl+S)", variant="primary", id="settings-save")
-                yield Button("キャンセル (Esc)", variant="default", id="settings-cancel")
+                yield Button(i18n.t("editor_save"), variant="primary", id="settings-save")
+                yield Button(i18n.t("editor_cancel"), variant="default", id="settings-cancel")
 
     def on_mount(self) -> None:
         self.query_one("#set-host", Input).focus()
@@ -288,10 +310,10 @@ class SettingsScreen(ModalScreen[AppConfig | None]):
     def _read_int(self, selector: str, low: int, high: int, label: str) -> int:
         raw = self.query_one(selector, Input).value.strip()
         if not raw.lstrip("-").isdigit():
-            raise ValueError(f"{label} は整数で入力してください")
+            raise ValueError(i18n.t("settings_err_int", label=label))
         value = int(raw)
         if not (low <= value <= high):
-            raise ValueError(f"{label} は {low}〜{high} の範囲で入力してください")
+            raise ValueError(i18n.t("settings_err_range", label=label, low=low, high=high))
         return value
 
     def _env(self, name: str) -> str:
@@ -299,14 +321,17 @@ class SettingsScreen(ModalScreen[AppConfig | None]):
 
     def _collect(self) -> AppConfig:
         cfg = self._config.model_copy(deep=True)
+        language = self.query_one("#set-language", Select).value
+        if language in ("auto", "ja", "en"):
+            cfg.ui.language = str(language)
         host = self.query_one("#set-host", Input).value.strip()
         if not host or any(ch.isspace() for ch in host):
-            raise ValueError("ホストを正しく入力してください (例: 127.0.0.1)")
+            raise ValueError(i18n.t("settings_err_host"))
         cfg.server.host = host
-        cfg.server.port = self._read_int("#set-port", 1, 65535, "ポート")
+        cfg.server.port = self._read_int("#set-port", 1, 65535, i18n.t("label_port"))
         cfg.server.autostart = self.query_one("#set-autostart", Checkbox).value
-        cfg.defaults.limit = self._read_int("#set-limit", 1, 50, "既定の最大件数")
-        ttl = self._read_int("#set-cache-ttl", 0, 86400, "キャッシュ TTL")
+        cfg.defaults.limit = self._read_int("#set-limit", 1, 50, i18n.t("label_limit"))
+        ttl = self._read_int("#set-cache-ttl", 0, 86400, i18n.t("label_ttl"))
         cfg.cache.ttl_sec = ttl
         cfg.cache.enabled = ttl > 0
         reader = self.query_one("#set-reader", Select).value
@@ -318,14 +343,14 @@ class SettingsScreen(ModalScreen[AppConfig | None]):
         brave.api_key = self.query_one("#set-brave-key", Input).value.strip()
         brave.enabled = self.query_one("#set-brave-enabled", Checkbox).value
         if brave.enabled and not (brave.api_key or self._env("HIKARI_BRAVE_API_KEY")):
-            errors.append("Brave Search を有効にするには APIキーを入力するか、環境変数 HIKARI_BRAVE_API_KEY を設定してください")
+            errors.append(i18n.t("settings_err_brave"))
         cfg.providers["brave"] = brave
 
         tavily = cfg.providers.get("tavily") or ProviderConfig()
         tavily.api_key = self.query_one("#set-tavily-key", Input).value.strip()
         tavily.enabled = self.query_one("#set-tavily-enabled", Checkbox).value
         if tavily.enabled and not (tavily.api_key or self._env("HIKARI_TAVILY_API_KEY")):
-            errors.append("Tavily を有効にするには APIキーを入力するか、環境変数 HIKARI_TAVILY_API_KEY を設定してください")
+            errors.append(i18n.t("settings_err_tavily"))
         cfg.providers["tavily"] = tavily
 
         searx = cfg.providers.get("searxng") or ProviderConfig()
@@ -334,9 +359,9 @@ class SettingsScreen(ModalScreen[AppConfig | None]):
         effective_url = searx.base_url or self._env("HIKARI_SEARXNG_URL")
         if searx.enabled:
             if not effective_url:
-                errors.append("SearXNG を有効にするには base_url を入力するか、環境変数 HIKARI_SEARXNG_URL を設定してください")
+                errors.append(i18n.t("settings_err_searxng_url"))
             elif not effective_url.startswith(("http://", "https://")):
-                errors.append("SearXNG の base_url は http:// または https:// で始めてください")
+                errors.append(i18n.t("settings_err_searxng_scheme"))
         cfg.providers["searxng"] = searx
 
         if errors:
@@ -356,58 +381,25 @@ class SettingsScreen(ModalScreen[AppConfig | None]):
 
 
 # ====================================================================== help
-HELP_MARKUP = """[bold]操作[/bold]
-  [bold]/[/bold] または [bold]Esc[/bold]      検索ボックスへ移動
-  ライブ検索             検索ボックスへの入力が止まると約0.4秒後に自動検索（Enter ですぐ検索）
-  [bold]Enter[/bold]                検索を実行（検索ボックス） / 結果の本文を表示（結果リスト）
-  [bold]Tab[/bold] / [bold]Shift+Tab[/bold]    検索ボックス → 結果 → 出典 の順にペイン移動
-  [bold]↑[/bold] / [bold]↓[/bold]              結果・出典を移動（検索ボックスで ↓ を押すと結果へ）
-  [bold]Space[/bold] / [bold]Enter[/bold]        出典の有効・無効を切り替える（出典リスト上）
-  [bold]a[/bold] / [bold]Ctrl+N[/bold]            手動メモを追加（モーダルで Ctrl+S 保存 / Esc キャンセル）
-  [bold]e[/bold]                    選択中の手動メモを編集（Web の結果は編集できません）
-  [bold]d[/bold]                    選択中の手動メモを削除（確認あり）
-  [bold]s[/bold] / [bold]F2[/bold]               設定（ホスト・ポート・既定件数・キャッシュ・Reader・APIキー）
-  [bold]r[/bold]                    データとソースを再読込（外部で編集した data/*.json も反映）
-  [bold]Ctrl+R[/bold]               サーバーを再起動
-  [bold]F1[/bold]                   このヘルプ
-  [bold]Ctrl+Q[/bold]               終了
-
-[bold]出典（ソース）の絞り込み[/bold]
-  左ペインの \\[x] が有効、\\[ ] が無効です。無効にしたソースは検索対象から外れます。
-  [bold]\\[!][/bold] は利用不可（APIキー未設定・JSON構文エラーなど）で、理由が横に表示されます。
-  切り替えは即座に config.json に保存されます。
-
-[bold]検索結果[/bold]
-  スニペットに加えて、出典ID・URL・タグ・取得時刻・スコアを右ペインに表示します。
-  Enter を押すと、手動メモは全文、Web の結果は read_url で本文を取得して表示します。
-  Web の結果は TUI からは保存できません。
-
-[bold]エージェントへの渡し方[/bold]
-  REST API : {api}
-  Swagger  : {docs}
-  MCP HTTP : {mcp}
-  MCP stdio: {stdio}
-  SKILL.md : hikari skill（表示） / hikari skill --install <dir>（書き出し）
-  例: curl "{api}/search?q=キーワード&sources=manual:notes,wikipedia-ja"
-"""
-
-
 class HelpScreen(ModalScreen[None]):
-    BINDINGS = [Binding("escape,enter,q,f1", "close", "閉じる")]
+    BINDINGS = [
+        Binding("escape,enter,q,f1", "close", "閉じる"),
+    ]
 
     def __init__(self, api_base: str, docs_url: str, mcp_url: str, stdio_command: str) -> None:
         super().__init__()
-        self._text = HELP_MARKUP.format(
+        self._text = i18n.t("help_markup").format(
             api=api_base, docs=docs_url, mcp=mcp_url, stdio=stdio_command
         )
+        translate_bindings(self, _HELP_DESCRIPTIONS, i18n.t)
 
     def compose(self) -> ComposeResult:
         with Vertical(id="help-box"):
-            yield Static("ヘルプ", id="help-title", markup=False)
+            yield Static(i18n.t("help_title"), id="help-title", markup=False)
             with VerticalScroll(id="help-scroll"):
                 yield Static(self._text, id="help-body")
             with Horizontal(id="help-buttons"):
-                yield Button("閉じる (Esc)", variant="primary", id="help-close")
+                yield Button(i18n.t("help_close"), variant="primary", id="help-close")
 
     def on_mount(self) -> None:
         self.query_one("#help-close", Button).focus()

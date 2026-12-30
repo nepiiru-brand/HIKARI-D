@@ -7,6 +7,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from . import i18n
 from .models import ManualItem
 from .util import (
     atomic_write_json,
@@ -45,13 +46,13 @@ def validate_source_stem(value: str) -> str:
         stem = stem[: -len(".json")]
     stem = stem.strip()
     if not stem or stem in (".", "..") or stem.startswith("."):
-        raise ValueError("ソース名が不正です")
+        raise ValueError(i18n.t("err_bad_stem"))
     if len(stem) > 50:
-        raise ValueError("ソース名が長すぎます (50文字以内)")
+        raise ValueError(i18n.t("err_stem_long"))
     if stem != stem.strip() or any(ch in _BAD_STEM_CHARS for ch in stem):
-        raise ValueError("ソース名に使えない文字が含まれています (\\ / : * ? \" < > | は不可)")
+        raise ValueError(i18n.t("err_stem_chars"))
     if any(ord(ch) < 32 for ch in stem):
-        raise ValueError("ソース名に制御文字は使えません")
+        raise ValueError(i18n.t("err_stem_control"))
     return stem
 
 
@@ -119,7 +120,7 @@ def _norm_item(
     raw_item: Any, index: int, used_ids: set[str]
 ) -> ManualRecord:
     if not isinstance(raw_item, dict):
-        raise ValueError(f"items[{index}] がオブジェクトではありません")
+        raise ValueError(i18n.t("err_item_not_object", index=index))
     content = ""
     for key in ("content", "body", "text"):
         value = raw_item.get(key)
@@ -127,7 +128,7 @@ def _norm_item(
             content = value.strip()
             break
     if not content:
-        raise ValueError(f"items[{index}] に content がありません")
+        raise ValueError(i18n.t("err_item_no_content", index=index))
 
     title_raw = raw_item.get("title") or raw_item.get("name")
     if isinstance(title_raw, str) and title_raw.strip():
@@ -188,9 +189,9 @@ class ManualStore:
         try:
             raw = json.loads(path.read_text(encoding="utf-8-sig"))
         except json.JSONDecodeError as exc:
-            return ManualFile(stem, path, stem, "", error=f"JSON構文エラー: {exc.msg} (行 {exc.lineno})")
+            return ManualFile(stem, path, stem, "", error=i18n.t("err_json_syntax", msg=exc.msg, lineno=exc.lineno))
         except OSError as exc:
-            return ManualFile(stem, path, stem, "", error=f"ファイルを読めません: {exc}")
+            return ManualFile(stem, path, stem, "", error=i18n.t("err_file_unreadable", exc=exc))
 
         original: dict[str, Any] | None
         if isinstance(raw, list):
@@ -209,10 +210,10 @@ class ManualStore:
                 description = ""
                 original = {"name": name, "description": ""}
             else:
-                return ManualFile(stem, path, stem, "", original=original, error="items 配列がありません")
+                return ManualFile(stem, path, stem, "", original=original, error=i18n.t("err_no_items_array"))
         else:
             return ManualFile(
-                stem, path, stem, "", error="JSON は配列またはオブジェクトである必要があります"
+                stem, path, stem, "", error=i18n.t("err_json_shape")
             )
 
         records: list[ManualRecord] = []
@@ -253,9 +254,9 @@ class ManualStore:
             for info in files:
                 if info.source_id == wanted:
                     if info.error:
-                        raise ValueError(f"{info.stem}.json: {info.error}")
+                        raise ValueError(i18n.t("err_source_file_error", stem=info.stem, error=info.error))
                     return list(info.items)
-            raise SourceNotFoundError(f"手動ソースが見つかりません: {wanted}")
+            raise SourceNotFoundError(i18n.t("err_source_not_found", source_id=wanted))
         out: list[ManualRecord] = []
         for info in files:
             if not info.error:
@@ -265,7 +266,7 @@ class ManualStore:
     def _locate(self, files: list[ManualFile], item_id: str) -> tuple[ManualFile, ManualRecord]:
         key = (item_id or "").strip()
         if not key:
-            raise ItemNotFoundError("アイテムIDが空です")
+            raise ItemNotFoundError(i18n.t("err_empty_item_id"))
         exact: list[tuple[ManualFile, ManualRecord]] = []
         by_local: list[tuple[ManualFile, ManualRecord]] = []
         for info in files:
@@ -281,10 +282,8 @@ class ManualStore:
         if not exact and len(by_local) == 1:
             return by_local[0]
         if len(by_local) > 1 and not exact:
-            raise ItemNotFoundError(
-                f"アイテムID '{key}' は複数あります。'manual:<ソース>:<ID>' の形式で指定してください"
-            )
-        raise ItemNotFoundError(f"アイテムが見つかりません: {key}")
+            raise ItemNotFoundError(i18n.t("err_ambiguous_id", key=key))
+        raise ItemNotFoundError(i18n.t("err_item_not_found", key=key))
 
     def get(self, item_id: str) -> ManualRecord:
         return self._locate(self.load_files(), item_id)[1]
@@ -331,13 +330,13 @@ class ManualStore:
         title = (title or "").strip()
         content = (content or "").strip()
         if not title:
-            raise ValueError("title は必須です")
+            raise ValueError(i18n.t("err_title_required"))
         if not content:
-            raise ValueError("content は必須です")
+            raise ValueError(i18n.t("err_content_required"))
         path = self.data_dir / f"{stem}.json"
         info = self._load_file(path) if path.exists() else None
         if info is not None and info.error:
-            raise ValueError(f"{stem}.json を編集できません: {info.error}")
+            raise ValueError(i18n.t("err_file_edit_blocked", stem=stem, error=info.error))
         records = list(info.items) if info is not None else []
         used = {r.local_id for r in records}
         now = utc_now_iso()
@@ -380,9 +379,9 @@ class ManualStore:
         new_title = record.title if title is None else title.strip()
         new_content = record.content if content is None else content.strip()
         if not new_title:
-            raise ValueError("title は空にできません")
+            raise ValueError(i18n.t("err_title_empty"))
         if not new_content:
-            raise ValueError("content は空にできません")
+            raise ValueError(i18n.t("err_content_empty"))
         new_tags = list(record.tags) if tags is None else normalize_tags(tags)
 
         raw = dict(record.raw)

@@ -49,6 +49,7 @@
 * **部分一致＋タイポ許容の検索** — 手動データは部分一致に加え、`Spiitzz`→`Spitz` のような軽微な誤記（Damerau–Levenshtein 距離）や `すぴっつ`→`スピッツ` のような表記揺れでもヒットします。
 * **ライブ検索** — 検索ボックスへの入力が止まると約0.4秒後に自動検索。`Enter` は押さなくても動きます。
 * **ネット検索は差し替え可能** — キー不要の Wikipedia / Google News に加え、APIキーや URL を設定すれば Brave / Tavily / SearXNG を有効化できます。
+* **日本語 / 英語 UI** — TUI は `l` キー（または `F2` 設定の言語セレクタ）で表示言語を切り替えられます。選択は `config.json` に保存され、既定（`auto`）は OS のロケールに従います。
 * **TUI 内でサーバーを起動** — 設定ポートで REST + MCP を同時に listen。`hikari serve` でヘッドレス起動も可能です。
 * **Skill を3経路で配布** — ファイル書き出し（`.opencode/skills` / `.claude/skills` など）、`hikari://skill` リソース、MCP Skills 拡張。
 * **クロスプラットフォーム設計** — Windows 11 で開発・テスト済み。Linux は CI で pytest + ruff を実行しています。
@@ -198,7 +199,8 @@ uv run hikari sources                      # ソース一覧
 | `a` または `Ctrl+N` | 手動メモを追加するモーダル（`Ctrl+N` は検索ボックスにフォーカスがあっても開ける） |
 | `e` | 選択中の手動メモを編集（Web の結果は対象外） |
 | `d` | 選択中の手動メモを削除（確認モーダル。`y` / `Enter` で確定、`n` / `Esc` でキャンセル） |
-| `s` または `F2` | 設定モーダル（ホスト・ポート・自動起動・既定件数・キャッシュ TTL・本文取得エンジン・Web プロバイダの有効化と APIキー） |
+| `l` | 表示言語を日本語 ↔ English で切り替え（`config.json` に保存。モーダル表示中は無効、検索ボックスにフォーカスがある間は入力文字になる） |
+| `s` または `F2` | 設定モーダル（ホスト・ポート・自動起動・既定件数・キャッシュ TTL・本文取得エンジン・表示言語・Web プロバイダの有効化と APIキー） |
 | `r` | データとソースを再読込し、検索済みなら再検索（外部エディタでの `data/*.json` 編集を反映） |
 | `Ctrl+R` | サーバーを再起動（停止していれば起動） |
 | `F1` | ヘルプ（接続先 URL と操作一覧） |
@@ -208,7 +210,7 @@ uv run hikari sources                      # ソース一覧
 #### モーダルの操作
 
 * **メモ追加/編集**: ソース（`data/<名前>.json` の `<名前>`）、タイトル、タグ（カンマ区切り）、URL（任意）、本文（`TextArea`）。1行入力欄で `Enter`、または `Ctrl+S` / 保存ボタンで保存。`Esc` でキャンセル。タイトルと本文は必須、URL は `http(s)://` のみ。
-* **設定**: `保存 (Ctrl+S)` または `Ctrl+S` で `config.json` に保存。APIキーを入力すると、そのプロバイダの有効チェックが自動で入ります。キーと有効チェックが揃っていない場合や、ポートが 1〜65535 の外の場合はエラーを表示してモーダルに留まります。保存後、サーバーが稼働中または自動起動が有効ならサーバーを再起動し、新しいポート・パス・スキル内容を反映します。
+* **設定**: `保存 (Ctrl+S)` または `Ctrl+S` で `config.json` に保存。APIキーを入力すると、そのプロバイダの有効チェックが自動で入ります。キーと有効チェックが揃っていない場合や、ポートが 1〜65535 の外の場合はエラーを表示してモーダルに留まります。保存後、サーバーが稼働中または自動起動が有効ならサーバーを再起動し、新しいポート・パス・スキル内容を反映します。表示言語（`auto` / 日本語 / English）もここで変更でき、保存と同時に即反映されます。
 * **確認**: 削除系のみ。
 
 #### 挙動の補足
@@ -554,6 +556,7 @@ Copy-Item config.example.json config.json
 | `server.mcp_path` | `/mcp` | MCP Streamable HTTP のパス |
 | `server.api_prefix` | `/api` | REST API のプレフィックス |
 | `server.autostart` | `true` | TUI 起動時にサーバーも起動するか |
+| `ui.language` | `auto` | TUI の表示言語。`auto`（OS のロケールに従い、判別できなければ `ja`）/ `ja` / `en`。`l` キーまたは `F2` 設定で変更 |
 | `providers.<id>.enabled` | 上表のとおり | ソースの有効状態（TUI の左ペイン/設定と同期） |
 | `providers.<id>.limit` | `5` | そのプロバイダへの最低取得件数（1〜20） |
 | `providers.<id>.api_key` / `base_url` | `""` | Brave / Tavily のキー、SearXNG の URL |
@@ -606,11 +609,12 @@ Copy-Item config.example.json config.json
 │   ├── config.py           #   config.json の読込・検証・スレッド安全な差し替え
 │   ├── models.py           #   Pydantic モデル（SearchResult / SearchResponse / SourceInfo など）
 │   ├── util.py / cache.py / web.py
+│   ├── i18n.py             #   日英の文字列テーブルと実行時言語切替
 │   ├── providers/          #   base, wikipedia, google_news, brave, tavily, searxng
 │   ├── server/api.py       #   FastAPI（REST ルート → 最後に MCP を "/" へマウント）
 │   ├── server/mcp_server.py#   MCPServer のツール・リソース・Skills 拡張
 │   ├── server/manager.py   #   uvicorn をバックグラウンドスレッドで起動/停止（ログは .cache/server.log）
-│   ├── tui/                #   app.py, screens.py, widgets.py, styles.tcss（Textual 8.2.8）
+│   ├── tui/                #   app.py, screens.py, widgets.py, translate.py, styles.tcss（Textual 8.2.8）
 │   └── skill/SKILL.md      #   エージェント向け Skill テンプレート
 ├── tests/                  # テストコード（test_store / test_core / test_providers / test_web / test_api / test_mcp / test_tui / test_fuzzy）
 ├── config.example.json     # 設定の雛形
@@ -630,7 +634,7 @@ Copy-Item config.example.json config.json
 
 ```powershell
 uv sync --extra dev          # 実行 + テスト依存（pytest）
-uv run pytest                # 59 テスト（ネットワーク不要。HTTP は MockTransport / ローカルサーバー）
+uv run pytest                # 61 テスト（ネットワーク不要。HTTP は MockTransport / ローカルサーバー）
 uvx ruff check src tests     # lint（E, F, I, UP, B）
 uv run hikari serve          # 開発サーバー（REST + MCP）の起動
 ```
@@ -656,7 +660,7 @@ uv run hikari serve          # 開発サーバー（REST + MCP）の起動
 - 既定構成（当時: 手動 2 ソース + Wikipedia 日本語/英語 + Google News）で `"MCP"` をライブ検索: **10件 / 692ms / エラーなし**、2回目はキャッシュヒット（`cached: true`、11ms）。
 - 手動検索の fuzzy / 部分一致: ローカルデータに対して `Spiitzz` → `manual:spitz:overview` が1位（手動4ソース対象で約23ms）、`Sptiz`・`すぴっつ`・`スピッツツ`・`spitzband` も `overview` が1位、`ろびんそん` は `manual:spitz:song-robinson` が1位。`zzz-not-found`・`存在しない語句XYZ`・`ミスチル`・`microsoft` は0件。
 - `read_url`: `https://example.com` をローカル抽出（engine `local`）、`r.jina.ai` 経由（engine `jina`）でタイトル・本文を取得できることを確認。`127.0.0.1` への直接アクセスは SSRF ガードで拒否されることを確認。
-- `uv run pytest`: 全テスト成功（現在 59）。`uv run hikari serve --port 18987` で `/api/health`・`/api/search`・`/docs` が 200。stdio MCP（`python -m hikari_d mcp`）へ MCP `Client` で接続し、`search_info` と `add_note` が動作。Streamable HTTP MCP は `test_mcp.py` でクライアント接続・Skills 拡張・`Host: evil.example` の 421 拒否を確認。
+- `uv run pytest`: 全テスト成功（現在 61）。`uv run hikari serve --port 18987` で `/api/health`・`/api/search`・`/docs` が 200。stdio MCP（`python -m hikari_d mcp`）へ MCP `Client` で接続し、`search_info` と `add_note` が動作。Streamable HTTP MCP は `test_mcp.py` でクライアント接続・Skills 拡張・`Host: evil.example` の 421 拒否を確認。
 - 空白クエリの挙動: 語間空白はそのまま（`q` に `+` でエンコードされ、検索成功）、先頭・末尾の空白は除去、空白のみは検索せず初期表示へ戻すことを実測。
 - Brave / Tavily / SearXNG は**実際の API キーでのライブ検証は未実施**です。公式ドキュメントの仕様（エンドポイント・ヘッダ・レスポンス形・エラーコード）に合わせて実装し、`httpx.MockTransport` によるユニットテストで検証しています。
 
@@ -687,10 +691,11 @@ uv run hikari serve          # 開発サーバー（REST + MCP）の起動
 * [x] TUI（出典の絞り込み・ライブ検索・メモの追加/編集/削除）
 * [x] MCP（Streamable HTTP ＋ stdio）/ REST API / Skill 配布
 * [x] タイポ許容の手動検索（部分一致・Damerau–Levenshtein・正規化）
-* [x] 自動テスト（59 テスト・ネットワーク不要）と GitHub Actions CI
+* [x] 自動テスト（61 テスト・ネットワーク不要）と GitHub Actions CI
 * [ ] Brave / Tavily / SearXNG の実 APIキーでのライブ検証
 * [ ] macOS / Linux でのローカル検証（CI は Linux のみ）
-* [ ] 英語版 README の作成
+* [x] 英語版 README の作成
+* [x] TUI の日本語 / 英語表示切替（`l` キー＋設定画面、`config.json` に保存）
 * [ ] MCP Skills 拡張の安定化対応（現状は SDK 側の beta / provisional）
 
 未解決の課題や機能リクエストは [Issues](https://github.com/nepiiru-brand/HIKARI-D/issues) を確認してください。
@@ -703,7 +708,7 @@ uv run hikari serve          # 開発サーバー（REST + MCP）の起動
 * **MCP Skills 拡張**: SDK 2.x で beta / provisional。クライアント側の対応状況はエージェントのバージョンに依存します（Claude Code は v2.1.331+ が必要とドキュメントに記載）。
 * **検索品質**: 手動データの検索は部分一致＋タイポ許容（Damerau–Levenshtein、NFKC・かな正規化）に対応していますが、形態素解析・読み仮名の推定・同義語展開はありません。Web 検索プロバイダにはクエリをそのまま渡すため、タイポ許容は手動データのみです。日本語の表記揺れは `tags` や本文に別名を入れるとさらにヒットしやすくなります。
 * **TUI の表示幅**: 100×30 以上を推奨。80×24 では結果・詳細ペインが細くなり、モーダル内はスクロールが必要です。
-* **TUI のキー**: 検索ボックスにフォーカスがある間は文字キー（`a` や `s`）は入力になります。`Ctrl+N`（メモ追加）・`F1`（ヘルプ）・`F2`（設定）・`Tab`（フォーカス移動）は入力中でも使えます。
+* **TUI のキー**: 検索ボックスにフォーカスがある間は文字キー（`a`・`s`・`l` など）は入力になります。`Ctrl+N`（メモ追加）・`F1`（ヘルプ）・`F2`（設定）・`Tab`（フォーカス移動）は入力中でも使えます。`l` での言語切替は、検索ボックスからフォーカスを外した状態（`Tab` や矢印キーで）で使ってください。
 * **設定の反映**: `config.json` を外部エディタで直接編集した場合は、TUI を再起動するか `F2` で保存し直してください（画面からの変更は即時反映されます）。
 
 ---
@@ -721,7 +726,7 @@ uv run hikari serve          # 開発サーバー（REST + MCP）の起動
 PR を出す前に、以下を実行して **テストが全て通ること**を確認してください:
 
 ```bash
-uv run pytest                # 59 テストが全てパスすること
+uv run pytest                # 61 テストが全てパスすること
 uvx ruff check src tests     # lint エラーがないこと
 ```
 

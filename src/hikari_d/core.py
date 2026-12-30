@@ -14,7 +14,7 @@ from typing import Any
 
 import httpx
 
-from . import __version__
+from . import __version__, i18n
 from .cache import SearchCache
 from .config import AppConfig, ConfigManager, ProjectPaths, ProviderConfig
 from .models import (
@@ -73,6 +73,7 @@ class Core:
     ):
         self.paths = ProjectPaths.resolve(root)
         self.config_manager = config_manager or ConfigManager(self.paths.config_path, config)
+        i18n.set_language(self.config.ui.language)
         self.store = ManualStore(self.paths.data_dir)
         self.cache = SearchCache(self.paths.search_cache_dir)
         self.providers: dict[str, Provider] = get_providers()
@@ -84,7 +85,9 @@ class Core:
         return self.config_manager.config
 
     def replace_config(self, config: AppConfig, *, persist: bool = True) -> AppConfig:
-        return self.config_manager.replace(config, persist=persist)
+        validated = self.config_manager.replace(config, persist=persist)
+        i18n.set_language(validated.ui.language)
+        return validated
 
     def public_base_url(self) -> str:
         cfg = self.config.server
@@ -143,7 +146,7 @@ class Core:
         cfg = self.config.model_copy(deep=True)
         info = next((s for s in self.list_sources() if s.id == source_id), None)
         if info is None:
-            raise UnknownSourceError(f"ソースが見つかりません: {source_id}")
+            raise UnknownSourceError(i18n.t("err_unknown_source", source_id=source_id))
         if info.kind == "manual":
             disabled = [s for s in cfg.manual.disabled if s != source_id]
             if not enabled:
@@ -176,11 +179,11 @@ class Core:
         started = time.perf_counter()
         q = (query or "").strip()
         if not q:
-            raise ValueError("検索クエリが空です")
+            raise ValueError(i18n.t("err_empty_query"))
         cfg = self.config
         limit_value = cfg.defaults.limit if limit is None else int(limit)
         if limit_value < 1:
-            raise ValueError("limit は 1 以上にしてください")
+            raise ValueError(i18n.t("err_limit"))
         limit_value = min(limit_value, 50)
 
         sources_info = self.list_sources()
@@ -201,12 +204,13 @@ class Core:
             if unknown or unavailable:
                 parts = []
                 if unknown:
-                    parts.append("存在しないソース: " + ", ".join(unknown))
+                    parts.append(i18n.t("err_unknown_sources", list=", ".join(unknown)))
                 if unavailable:
-                    reasons = ", ".join(f"{sid} ({by_id[sid].reason or '利用不可'})" for sid in unavailable)
-                    parts.append("利用できないソース: " + reasons)
+                    reasons = ", ".join(f"{sid} ({by_id[sid].reason or i18n.t('unavailable')})" for sid in unavailable)
+                    parts.append(i18n.t("err_unavailable_sources", list=reasons))
+                separator = "。" if i18n.get_language() == "ja" else ". "
                 raise UnknownSourceError(
-                    " / ".join(parts) + "。利用可能: " + ", ".join(available_ids),
+                    " / ".join(parts) + separator + i18n.t("err_available", ids=", ".join(available_ids)),
                     unknown=unknown,
                     unavailable=unavailable,
                     available=available_ids,
@@ -223,7 +227,7 @@ class Core:
                 errors=[
                     SourceError(
                         source="*",
-                        message="検索対象のソースがありません。TUIでソースを有効にするか、sources を指定してください。",
+                        message=i18n.t("err_no_sources"),
                     )
                 ],
                 took_ms=int((time.perf_counter() - started) * 1000),
@@ -294,13 +298,13 @@ class Core:
                         provider.search(q, per_limit, pcfg, ctx), timeout=timeout_sec
                     )
                 except (TimeoutError, httpx.TimeoutException):
-                    return pid, [], f"タイムアウトしました ({timeout_sec:g}秒)", False
+                    return pid, [], i18n.t("err_timeout", timeout_sec=timeout_sec), False
                 except ProviderError as exc:
                     return pid, [], str(exc), False
                 except httpx.HTTPError as exc:
-                    return pid, [], f"通信エラー: {exc}", False
+                    return pid, [], i18n.t("err_comm", exc=exc), False
                 except Exception as exc:  # noqa: BLE001 - one provider must never break a search
-                    return pid, [], f"予期しないエラー: {exc}", False
+                    return pid, [], i18n.t("err_unexpected", exc=exc), False
                 if cfg.cache.enabled and cfg.cache.ttl_sec > 0:
                     self.cache.set(cache_key, [item.model_dump(mode="json") for item in items], cfg.cache.ttl_sec)
                 return pid, items, None, False
@@ -369,7 +373,7 @@ class Core:
         if max_chars is not None:
             value = int(max_chars)
             if value < 200 or value > 50000:
-                raise ValueError("max_chars は 200〜50000 の範囲で指定してください")
+                raise ValueError(i18n.t("err_max_chars"))
             cfg.fetch.max_chars = value
         return await fetch_readable(url, cfg)
 
@@ -377,14 +381,14 @@ class Core:
     def _ensure_not_provider_stem(self, source: str) -> str:
         stem = validate_source_stem(source)
         if stem in self.providers:
-            raise ValueError(f"'{stem}' は Web プロバイダのIDです。手動ソース名には別の名前を使ってください")
+            raise ValueError(i18n.t("err_provider_stem", stem=stem))
         return stem
 
     def list_items(self, source: str | None = None) -> list[ManualItem]:
         if source is not None:
             raw = str(source).strip()
             if raw in self.providers:
-                raise ValueError(f"'{raw}' は Web ソースです。手動データは manual:<名前> を指定してください")
+                raise ValueError(i18n.t("err_web_source", raw=raw))
             try:
                 sid = normalize_source_id(raw)
             except ValueError as exc:

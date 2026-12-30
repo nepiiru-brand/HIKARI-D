@@ -7,8 +7,21 @@ from typing import Any
 
 import pytest
 
+from hikari_d import i18n
 from hikari_d.config import AppConfig, default_config
 from hikari_d.core import Core
+
+
+@pytest.fixture(autouse=True)
+def _pin_language(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Keep tests deterministic regardless of the developer's OS language.
+
+    Many tests assert Japanese strings, so the "auto" resolution must always
+    pick Japanese here. ``_LANGUAGE`` is reset before each test (and restored
+    afterwards) so a test that switches the language cannot leak state.
+    """
+    monkeypatch.setattr(i18n, "OS_LANGUAGE", "ja")
+    monkeypatch.setattr(i18n, "_LANGUAGE", None)
 
 SAMPLE_GLOSSARY: dict[str, Any] = {
     "name": "用語集",

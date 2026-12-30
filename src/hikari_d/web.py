@@ -12,6 +12,7 @@ from urllib.parse import urljoin, urlsplit
 import httpx
 from bs4 import BeautifulSoup
 
+from . import i18n
 from .config import AppConfig
 from .models import ReadResult
 from .providers.base import USER_AGENT
@@ -36,16 +37,16 @@ class FetchError(RuntimeError):
 def _validate_url(url: str) -> tuple[str, str, int]:
     raw = (url or "").strip()
     if not raw:
-        raise FetchError("URL が空です")
+        raise FetchError(i18n.t("err_url_empty"))
     try:
         parsed = urlsplit(raw)
         port = parsed.port
     except ValueError as exc:
-        raise FetchError(f"URL が不正です: {exc}") from exc
+        raise FetchError(i18n.t("err_url_invalid", exc=exc)) from exc
     if parsed.scheme not in ("http", "https"):
-        raise FetchError("http:// または https:// の URL のみ対応しています")
+        raise FetchError(i18n.t("err_url_scheme"))
     if not parsed.hostname:
-        raise FetchError("URL にホスト名がありません")
+        raise FetchError(i18n.t("err_url_no_host"))
     return parsed.scheme, parsed.hostname, port or (443 if parsed.scheme == "https" else 80)
 
 
@@ -53,21 +54,21 @@ def _check_public(host: str, port: int) -> None:
     """Best-effort SSRF guard: every resolved address must be globally routable."""
     host_l = host.strip("[]").lower()
     if host_l in ("localhost", "localhost.localdomain", "ip6-localhost", "ip6-loopback") or host_l.endswith(".localhost"):
-        raise FetchError(f"ローカルアドレスへのアクセスは許可されていません ({host})")
+        raise FetchError(i18n.t("err_local_host", host=host))
     try:
         infos = socket.getaddrinfo(host, port, type=socket.SOCK_STREAM)
     except OSError as exc:
-        raise FetchError(f"ホスト名を解決できません: {host}") from exc
+        raise FetchError(i18n.t("err_dns", host=host)) from exc
     if not infos:
-        raise FetchError(f"ホスト名を解決できません: {host}")
+        raise FetchError(i18n.t("err_dns", host=host))
     for info in infos:
         ip_text = str(info[4][0]).split("%")[0]
         try:
             addr = ipaddress.ip_address(ip_text)
         except ValueError:
-            raise FetchError(f"IP アドレスを解釈できません: {ip_text}") from None
+            raise FetchError(i18n.t("err_ip", ip=ip_text)) from None
         if not addr.is_global:
-            raise FetchError(f"ローカル/プライベートアドレスへのアクセスは許可されていません ({ip_text})")
+            raise FetchError(i18n.t("err_private_ip", ip=ip_text))
 
 
 def _decode(raw: bytes, encoding: str | None) -> str:
@@ -158,13 +159,15 @@ async def _fetch_local(url: str, cfg: AppConfig, check_private: bool) -> ReadRes
                         current = urljoin(current, resp.headers["location"])
                         continue
                     if resp.status_code >= 400:
-                        raise FetchError(f"HTTP {resp.status_code} {resp.reason_phrase or ''}".strip())
+                        raise FetchError(
+                            i18n.t("err_http_status", status=resp.status_code, reason=resp.reason_phrase or "").strip()
+                        )
                     ctype = resp.headers.get("content-type", "")
                     ctype_l = ctype.lower()
                     if ctype_l and not any(
                         t in ctype_l for t in ("text/", "html", "xml", "json", "markdown")
                     ):
-                        raise FetchError(f"未対応の Content-Type です: {ctype}")
+                        raise FetchError(i18n.t("err_content_type", ctype=ctype))
                     chunks: list[bytes] = []
                     total = 0
                     too_big = False
@@ -180,7 +183,7 @@ async def _fetch_local(url: str, cfg: AppConfig, check_private: bool) -> ReadRes
                     encoding = resp.encoding
                     final_url = str(resp.url)
             except httpx.HTTPError as exc:
-                raise FetchError(f"取得に失敗しました: {exc}") from exc
+                raise FetchError(i18n.t("err_fetch_failed", exc=exc)) from exc
 
             title, text = _extract_body(ctype, raw, encoding)
             content, truncated = _truncate(text, max_chars)
@@ -196,7 +199,7 @@ async def _fetch_local(url: str, cfg: AppConfig, check_private: bool) -> ReadRes
                 engine="local",
                 fetched_at=utc_now_iso(),
             )
-    raise FetchError("リダイレクトが多すぎます")
+    raise FetchError(i18n.t("err_too_many_redirects"))
 
 
 async def _fetch_jina(url: str, cfg: AppConfig) -> ReadResult:
@@ -209,18 +212,18 @@ async def _fetch_jina(url: str, cfg: AppConfig) -> ReadResult:
         async with httpx.AsyncClient(timeout=httpx.Timeout(cfg.timeouts.fetch_sec), follow_redirects=True) as client:
             resp = await client.get(endpoint, headers=headers)
     except httpx.HTTPError as exc:
-        raise FetchError(f"Jina Reader への接続に失敗しました: {exc}") from exc
+        raise FetchError(i18n.t("err_jina_connect", exc=exc)) from exc
     if resp.status_code == 401:
-        raise FetchError("Jina Reader の API キーが無効です (HTTP 401)")
+        raise FetchError(i18n.t("err_jina_key"))
     if resp.status_code == 429:
-        raise FetchError("Jina Reader にレート制限されました (HTTP 429)")
+        raise FetchError(i18n.t("err_jina_rate"))
     if resp.status_code != 200:
-        raise FetchError(f"Jina Reader が HTTP {resp.status_code} を返しました")
+        raise FetchError(i18n.t("err_jina_status", code=resp.status_code))
 
     try:
         title, final_url, content, truncated = parse_jina_text(resp.text, url, cfg.fetch.max_chars)
     except FetchError as exc:
-        raise FetchError(f"Jina Reader: {exc}") from exc
+        raise FetchError(i18n.t("err_jina_error", exc=exc)) from exc
     return ReadResult(
         url=url,
         final_url=final_url,
@@ -249,7 +252,7 @@ def parse_jina_text(text: str, url: str, max_chars: int) -> tuple[str | None, st
         body = match.group("body").strip()
     content, truncated = _truncate(_clean_text(body), max_chars)
     if not content:
-        raise FetchError("空の本文が返されました")
+        raise FetchError(i18n.t("err_empty_body"))
     return title, final_url, content, truncated
 
 
@@ -278,7 +281,7 @@ async def fetch_readable(url: str, cfg: AppConfig) -> ReadResult:
         # Never send private URLs to an external reader.
         if local_result is not None:
             return local_result
-        raise local_error or FetchError("本文を取得できませんでした")
+        raise local_error or FetchError(i18n.t("err_no_body"))
     try:
         return await _fetch_jina(url, cfg)
     except FetchError as exc:
@@ -286,7 +289,7 @@ async def fetch_readable(url: str, cfg: AppConfig) -> ReadResult:
     if local_result is not None:
         return local_result
     raise FetchError(
-        f"本文を取得できませんでした (local: {local_error}; jina: {jina_error})"
+        i18n.t("err_no_body_both", local=local_error, jina=jina_error)
     )
 
 

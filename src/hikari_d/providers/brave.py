@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import httpx
 
+from .. import i18n
 from ..config import ProviderConfig
 from ..models import SearchResult
 from ..util import strip_tags
@@ -13,13 +14,16 @@ from .base import Provider, ProviderContext, ProviderError, resolve_secret
 class BraveProvider(Provider):
     id = "brave"
     name = "Brave Search"
-    description = "Brave Search API の Web 検索（APIキーが必要）"
     default_enabled = False
     env_key = "HIKARI_BRAVE_API_KEY"
 
+    @property
+    def description(self) -> str:
+        return i18n.t("brave_desc")
+
     def available(self, cfg: ProviderConfig) -> tuple[bool, str | None]:
         if not resolve_secret(cfg, self.env_key):
-            return False, "APIキー未設定 (providers.brave.api_key か環境変数 HIKARI_BRAVE_API_KEY)"
+            return False, i18n.t("brave_avail")
         return True, None
 
     async def search(
@@ -27,7 +31,7 @@ class BraveProvider(Provider):
     ) -> list[SearchResult]:
         key = resolve_secret(cfg, self.env_key)
         if not key:
-            raise ProviderError("Brave APIキーが設定されていません")
+            raise ProviderError(i18n.t("brave_no_key"))
         params: dict[str, object] = {
             "q": query,
             "count": max(1, min(limit, 20)),
@@ -44,17 +48,17 @@ class BraveProvider(Provider):
                 "https://api.search.brave.com/res/v1/web/search", params=params, headers=headers
             )
         except httpx.HTTPError as exc:
-            raise ProviderError(f"Brave Search への接続に失敗しました: {exc}") from exc
+            raise ProviderError(i18n.t("brave_connect", exc=exc)) from exc
         if resp.status_code in (401, 403):
-            raise ProviderError(f"Brave APIキーが無効、または権限がありません (HTTP {resp.status_code})")
+            raise ProviderError(i18n.t("brave_auth", code=resp.status_code))
         if resp.status_code == 429:
-            raise ProviderError("Brave Search のレート制限またはクォータ超過です (HTTP 429)")
+            raise ProviderError(i18n.t("brave_rate"))
         if resp.status_code != 200:
-            raise ProviderError(f"Brave Search が HTTP {resp.status_code} を返しました")
+            raise ProviderError(i18n.t("brave_status", code=resp.status_code))
         try:
             data = resp.json()
         except ValueError as exc:
-            raise ProviderError("Brave Search の応答が JSON ではありません") from exc
+            raise ProviderError(i18n.t("brave_not_json")) from exc
 
         items = ((data.get("web") or {}).get("results") or []) if isinstance(data, dict) else []
         results: list[SearchResult] = []

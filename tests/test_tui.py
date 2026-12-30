@@ -7,8 +7,9 @@ from pathlib import Path
 
 import httpx
 from conftest import free_port, manual_only_config
-from textual.widgets import Checkbox, Input, ListView, Static, TextArea
+from textual.widgets import Checkbox, Input, ListView, Select, Static, TextArea
 
+from hikari_d import i18n
 from hikari_d.config import ProviderConfig
 from hikari_d.core import Core
 from hikari_d.models import ReadResult
@@ -385,6 +386,114 @@ def test_tui_settings_modal_persists_config(home: Path) -> None:
             assert "Brave" in str(bad2.query_one("#settings-error", Static).content)
             await pilot.press("escape")
             await pilot.pause()
+
+    asyncio.run(scenario())
+
+
+def test_tui_language_toggle_switches_and_persists(home: Path) -> None:
+    async def scenario() -> None:
+        core = Core(home, config=manual_only_config())
+        app = HikariApp(core, autostart=False)
+        async with app.run_test(size=(120, 36)) as pilot:
+            await pilot.pause()
+            assert i18n.get_language() == "ja"
+
+            # Search in Japanese; results and focus land as usual.
+            await pilot.press(*"mcp")
+            await pilot.press("enter")
+            await pilot.pause()
+            await app.workers.wait_for_complete()
+            await pilot.pause()
+            assert [r.id for r in app._results] == [
+                "manual:glossary:mcp",
+                "manual:glossary:streamable-http",
+                "manual:notes:welcome",
+            ]
+            assert app.focused is app._results_list
+            assert "3件" in app.query_one("#status-line", Static).content.plain
+            assert app.sub_title == "情報ハブ"
+
+            # "l" outside a modal toggles to English and re-renders in place.
+            await pilot.press("l")
+            await pilot.pause()
+            assert i18n.get_language() == "en"
+            assert core.config.ui.language == "en"
+            saved = json.loads((home / "config.json").read_text(encoding="utf-8"))
+            assert saved["ui"]["language"] == "en"
+
+            # Everything visible is English, but state (results/focus/detail) is preserved.
+            assert app.sub_title == "Knowledge Hub"
+            assert "SOURCES" in str(app.query_one("#sidebar-title", Static).content)
+            assert "Results" in str(app.query_one("#results-title", Static).content)
+            assert "3 items" in app.query_one("#status-line", Static).content.plain
+            assert [r.id for r in app._results] == [
+                "manual:glossary:mcp",
+                "manual:glossary:streamable-http",
+                "manual:notes:welcome",
+            ]
+            assert app.focused is app._results_list
+            detail = app.query_one("#detail", Static).content.plain
+            assert "MCP (Model Context Protocol)" in detail
+            assert "Source: " in detail  # English prefix; the source name itself is user data
+            assert "manual:glossary" in detail
+
+            # Toggling back to Japanese restores the UI and persists "ja".
+            await pilot.press("l")
+            await pilot.pause()
+            assert i18n.get_language() == "ja"
+            assert "3件" in app.query_one("#status-line", Static).content.plain
+            assert app.sub_title == "情報ハブ"
+            saved = json.loads((home / "config.json").read_text(encoding="utf-8"))
+            assert saved["ui"]["language"] == "ja"
+
+            # While a modal is open, "l" is ignored (search input also consumes it as text).
+            await pilot.press("f1")
+            await pilot.pause()
+            assert isinstance(app.screen, HelpScreen)
+            await pilot.press("l")
+            await pilot.pause()
+            assert i18n.get_language() == "ja"
+            assert isinstance(app.screen, HelpScreen)
+
+    asyncio.run(scenario())
+
+
+def test_tui_settings_screen_language_select_applies(home: Path) -> None:
+    async def scenario() -> None:
+        core = Core(home, config=manual_only_config())
+        app = HikariApp(core, autostart=False)
+        async with app.run_test(size=(120, 40)) as pilot:
+            await pilot.pause()
+            assert i18n.get_language() == "ja"
+
+            await pilot.press("f2")
+            await pilot.pause()
+            screen = app.screen
+            assert isinstance(screen, SettingsScreen)
+
+            # Switch the language Select to English and save.
+            screen.query_one("#set-language", Select).value = "en"
+            await pilot.click("#settings-save")
+            await _settle(app, pilot)
+            assert not isinstance(app.screen, SettingsScreen)
+
+            assert i18n.get_language() == "en"
+            assert core.config.ui.language == "en"
+            saved = json.loads((home / "config.json").read_text(encoding="utf-8"))
+            assert saved["ui"]["language"] == "en"
+            assert app.sub_title == "Knowledge Hub"
+            assert "sources enabled" in app.query_one("#status-line", Static).content.plain
+
+            # Back to Japanese via the settings screen.
+            await pilot.press("f2")
+            await pilot.pause()
+            screen = app.screen
+            assert isinstance(screen, SettingsScreen)
+            screen.query_one("#set-language", Select).value = "ja"
+            await pilot.click("#settings-save")
+            await _settle(app, pilot)
+            assert i18n.get_language() == "ja"
+            assert app.sub_title == "情報ハブ"
 
     asyncio.run(scenario())
 
