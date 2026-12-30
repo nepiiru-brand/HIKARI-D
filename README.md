@@ -1,45 +1,44 @@
 English | [日本語](README_JP.md)
 # HIKARI-D
 
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](./LICENSE)
+[![CI](https://github.com/nepiiru-brand/HIKARI-D/actions/workflows/ci.yml/badge.svg)](https://github.com/nepiiru-brand/HIKARI-D/actions/workflows/ci.yml)
+[![Python](https://img.shields.io/badge/python-%E2%89%A53.11-blue.svg)](https://www.python.org/downloads/)
+[![TUI](https://img.shields.io/badge/TUI-Textual-purple.svg)](https://textual.textualize.io/)
+
 **Created by Nepiiru**
 
 **A TUI knowledge hub that bridges your local data × live web search to AI agents**
 
 **HIKARI-D** is a local knowledge hub that gathers your manual data (`data/*.json`) and live web search results with source attribution, lets you review and narrow them down in a TUI, and serves them to agents through three entry points: **MCP, REST API, and Skill (SKILL.md)**. It solves the problem of personal notes, glossaries, and the latest web information being hard for AI agents to use. When you launch the TUI, a REST API and MCP (Streamable HTTP) server also start listening on the configured port within the same process.
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](./LICENSE)
-[![CI](https://github.com/nepiiru-brand/HIKARI-D/actions/workflows/ci.yml/badge.svg)](https://github.com/nepiiru-brand/HIKARI-D/actions/workflows/ci.yml)
-[![Python](https://img.shields.io/badge/python-%E2%89%A53.11-blue.svg)](https://www.python.org/downloads/)
-[![TUI](https://img.shields.io/badge/TUI-Textual-purple.svg)](https://textual.textualize.io/)
-[![Tests](https://img.shields.io/badge/tests-59%20passed-brightgreen.svg)](#development--testing-開発テスト)
-
 ![HIKARI-D TUI screenshot](docs/tui-main.png)
 
 > ⚠️ **This software is provided "AS IS", without any warranty, and the author assumes no responsibility whatsoever.**
-> Use it at your own risk. See the [Disclaimer](#disclaimer-免責事項) and [LICENSE](./LICENSE) for details.
+> Use it at your own risk. See the [Disclaimer](#disclaimer) and [LICENSE](./LICENSE) for details.
 
 ---
 
 ## Table of Contents
 
-* [Features (特徴)](#features-特徴)
-* [Demo (デモ)](#demo-デモ)
-* [Prerequisites (動作環境 / 前提条件)](#prerequisites-動作環境--前提条件)
-* [Installation (インストール)](#installation-インストール)
-* [Usage (使い方)](#usage-使い方)
-* [Configuration (設定 / 環境変数)](#configuration-設定--環境変数)
-* [Directory Structure (ディレクトリ構成)](#directory-structure-ディレクトリ構成)
-* [Development & Testing (開発・テスト)](#development--testing-開発テスト)
-* [Roadmap (ロードマップ)](#roadmap-ロードマップ)
-* [Contributing (コントリビュート)](#contributing-コントリビュート)
-* [Disclaimer (免責事項)](#disclaimer-免責事項)
-* [License (ライセンス)](#license-ライセンス)
-* [Author & Contact (作者 / 連絡先)](#author--contact-作者--連絡先)
-* [Acknowledgements (謝辞)](#acknowledgements-謝辞)
+* [Features](#features)
+* [Demo](#demo)
+* [Prerequisites](#prerequisites)
+* [Installation](#installation)
+* [Usage](#usage)
+* [Configuration](#configuration)
+* [Directory Structure](#directory-structure)
+* [Development & Testing](#development--testing)
+* [Roadmap](#roadmap)
+* [Contributing](#contributing)
+* [Disclaimer](#disclaimer)
+* [License](#license)
+* [Author & Contact](#author--contact)
+* [Acknowledgements](#acknowledgements)
 
 ---
 
-## Features (特徴)
+## Features
 
 The main capabilities and strengths of this project:
 
@@ -57,9 +56,9 @@ The main capabilities and strengths of this project:
 
 ```text
 ┌──────────────── TUI (Textual) ────────────────┐
-│ 出典の絞り込み │ 検索 │ 結果一覧 │ 詳細/本文     │
+│ Sources pane │ Search │ Results │ Detail/body │
 └───────┬───────────────────────────────────────┘
-        │ 同一プロセス（ServerManager: uvicorn thread）
+        │ Same process (ServerManager: uvicorn thread)
 ┌───────▼───────────────────────────────────────┐
 │ FastAPI :8787                                 │
 │   /api/*   … REST API (Swagger: /docs)        │
@@ -69,14 +68,14 @@ The main capabilities and strengths of this project:
 │   ManualStore(data/*.json)                    │
 │   Providers: wikipedia-ja/en, google-news,    │
 │              brave, tavily, searxng           │
-│   read_url: ローカル抽出 → Jina Reader         │
+│   read_url: local extract → Jina Reader        │
 │   SearchCache(.cache/search, TTL 300s)        │
 └───────────────────────────────────────────────┘
 ```
 
 ---
 
-## Demo (デモ)
+## Demo
 
 You can see it actually running here:
 
@@ -88,7 +87,7 @@ You can see it actually running here:
 
 ---
 
-## Prerequisites (動作環境 / 前提条件)
+## Prerequisites
 
 The tools and versions required to run this software:
 
@@ -99,7 +98,7 @@ The tools and versions required to run this software:
 
 ---
 
-## Installation (インストール)
+## Installation
 
 Step-by-step instructions so users can install without getting lost.
 
@@ -130,7 +129,7 @@ Step-by-step instructions so users can install without getting lost.
    ```
 
 - On the first run, there is no `config.json`, so the default values are used (`127.0.0.1:8787`, REST `/api`, MCP `/mcp`, `autostart: true`).
-- When you open the TUI, the server starts at `http://127.0.0.1:8787` by default. If the top bar shows `● API :8787 稼働中`, it succeeded. If the port is in use, `✖ サーバー起動失敗` is shown with the reason — change the port in the `F2` settings and save.
+- When you open the TUI, the server starts at `http://127.0.0.1:8787` by default. If the top bar shows the API server as running, it succeeded. If the port is in use, a startup-failure message is shown with the reason — change the port in the `F2` settings and save.
 - When you quit the TUI (`Ctrl+Q`), the server inside the TUI stops as well.
 - The data location (`config.json` and `data/`) is the **current directory**. To use a different location, run `hikari --home DIR tui` or set the `HIKARI_HOME` environment variable.
 
@@ -150,7 +149,7 @@ Launchers usable from double-click, cmd, and PowerShell are bundled. Each one ca
 
 ---
 
-## Usage (使い方)
+## Usage
 
 The most basic usage examples first, then options and advanced usage.
 
@@ -177,7 +176,7 @@ uv run hikari sources                      # list sources
 
 | Pane | Content |
 | --- | --- |
-| Top bar | Server status (`● API :port 稼働中` / `○ サーバー停止` / `✖ 起動失敗`) and the number of enabled sources |
+| Top bar | Server status (running / stopped / startup failed) and the number of enabled sources |
 | Left: SOURCES | Manual sources (`[x]` enabled, `[ ]` disabled, `[!]` unavailable) and web providers. The `[!]` reason is truncated horizontally (see the full text in the help or `hikari sources`) |
 | Center top: search box | Typing **searches automatically** (about 0.4s debounce). `Enter` searches immediately. The search targets **enabled and available sources** only |
 | Status line | Result count, elapsed time, number of searched sources, cache status, and per-source errors (⚠) |
@@ -311,13 +310,13 @@ Each `*.json` directly under `data/` becomes one source. The source ID is **`man
 
 ```json
 {
-  "name": "用語集",
-  "description": "よく使う用語の定義",
+  "name": "Glossary",
+  "description": "Definitions of frequently used terms",
   "items": [
     {
       "id": "mcp",
       "title": "MCP (Model Context Protocol)",
-      "content": "LLM アプリと外部ツール・データを接続するオープンプロトコル。",
+      "content": "An open protocol for connecting LLM applications with external tools and data.",
       "tags": ["protocol", "ai"],
       "url": "https://modelcontextprotocol.io"
     }
@@ -408,7 +407,7 @@ Search response shape (excerpt):
     {
       "id": "manual:glossary:mcp",
       "source": "manual:glossary",
-      "source_name": "用語集",
+      "source_name": "Glossary",
       "kind": "manual",
       "title": "MCP (Model Context Protocol)",
       "snippet": "…",
@@ -443,7 +442,7 @@ curl -s "http://127.0.0.1:8787/api/search" \
 
 curl -s -X POST "http://127.0.0.1:8787/api/items" \
   -H "Content-Type: application/json" \
-  -d '{"source":"notes","title":"覚えておくこと","content":"本文","tags":["memo"]}'
+  -d '{"source":"notes","title":"Things to remember","content":"Body text","tags":["memo"]}'
 ```
 
 ```powershell
@@ -538,7 +537,7 @@ uv run hikari skill --install ~/.claude/skills   # install as a personal skill
 
 ---
 
-## Configuration (設定 / 環境変数)
+## Configuration
 
 `config.json` lives in the project home (the current directory by default). If it does not exist, the defaults are used; it is created when you save settings or toggle sources in the TUI. See [`config.example.json`](config.example.json) for a template of all items (`config.json` itself may contain API keys, so it is `.gitignore`d).
 
@@ -588,7 +587,7 @@ Environment variables:
 
 ---
 
-## Directory Structure (ディレクトリ構成)
+## Directory Structure
 
 For large projects, this helps developers and contributors grasp the big picture of the code.
 
@@ -625,7 +624,7 @@ For large projects, this helps developers and contributors grasp the big picture
 
 ---
 
-## Development & Testing (開発・テスト)
+## Development & Testing
 
 How to run development and tests in a local environment.
 
@@ -680,7 +679,7 @@ This repository's implementation is based on the following **web research / offi
 
 ---
 
-## Roadmap (ロードマップ)
+## Roadmap
 
 Planned work and known issues:
 
@@ -709,7 +708,7 @@ See [Issues](https://github.com/nepiiru-brand/HIKARI-D/issues) for open problems
 
 ---
 
-## Contributing (コントリビュート)
+## Contributing
 
 Bug reports, feature proposals, and pull requests are welcome!
 
@@ -728,7 +727,7 @@ uvx ruff check src tests     # no lint errors
 
 ---
 
-## Disclaimer (免責事項)
+## Disclaimer
 
 * **This software is provided "AS IS", and the author assumes no responsibility whatsoever.** See [LICENSE](./LICENSE) (MIT License) for details.
 * **No warranties of any kind are made**, express or implied, including warranties of merchantability, fitness for a particular purpose, and non-infringement.
@@ -738,7 +737,7 @@ uvx ruff check src tests     # no lint errors
 
 ---
 
-## License (ライセンス)
+## License
 
 This project is published under the **MIT License**.
 
@@ -773,7 +772,7 @@ SOFTWARE.
 
 ---
 
-## Author & Contact (作者 / 連絡先)
+## Author & Contact
 
 * **Author**: Nepiiru
 * **GitHub**: [@nepiiru-person](https://github.com/nepiiru-person)
@@ -782,7 +781,7 @@ SOFTWARE.
 
 ---
 
-## Acknowledgements (謝辞)
+## Acknowledgements
 
 This project is built on top of the following open source projects (all licenses are permissive licenses in the MIT / BSD-3-Clause family; dependency licenses were verified in each package's METADATA).
 

@@ -1,17 +1,17 @@
 [English](README.md) | 日本語
 # HIKARI-D
 
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](./LICENSE)
+[![CI](https://github.com/nepiiru-brand/HIKARI-D/actions/workflows/ci.yml/badge.svg)](https://github.com/nepiiru-brand/HIKARI-D/actions/workflows/ci.yml)
+[![Python](https://img.shields.io/badge/python-%E2%89%A53.11-blue.svg)](https://www.python.org/downloads/)
+[![TUI](https://img.shields.io/badge/TUI-Textual-purple.svg)](https://textual.textualize.io/)
+
+
 **Created by Nepiiru**
 
 **手元データ × ライブWeb検索 を、エージェントへ届ける TUI 情報ハブ**
 
 **HIKARI-D** は、手元の手動データ（`data/*.json`）とネット検索の結果を出典付きでまとめ、TUI で確認・絞り込みしながら、エージェントには **MCP・REST API・Skill（SKILL.md）** の3つの入口で渡すローカル情報ハブです。「個人のメモ・用語集・最新Web情報がAIエージェントから使いにくい」という課題を解決します。TUI を起動すると、同じプロセス内で REST API と MCP（Streamable HTTP）サーバーも設定ポートで待ち受けます。
-
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](./LICENSE)
-[![CI](https://github.com/nepiiru-brand/HIKARI-D/actions/workflows/ci.yml/badge.svg)](https://github.com/nepiiru-brand/HIKARI-D/actions/workflows/ci.yml)
-[![Python](https://img.shields.io/badge/python-%E2%89%A53.11-blue.svg)](https://www.python.org/downloads/)
-[![TUI](https://img.shields.io/badge/TUI-Textual-purple.svg)](https://textual.textualize.io/)
-[![Tests](https://img.shields.io/badge/tests-59%20passed-brightgreen.svg)](#開発テスト-development--testing)
 
 ![HIKARI-D TUI のスクリーンショット](docs/tui-main.png)
 
