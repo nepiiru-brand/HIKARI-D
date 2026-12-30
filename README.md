@@ -69,7 +69,7 @@ The main capabilities and strengths of this project:
 │   ManualStore(data/*.json)                    │
 │   Providers: wikipedia-ja/en, google-news,    │
 │              brave, tavily, searxng           │
-│   read_url: local extract → Jina Reader        │
+│   read_url: local extract → Jina Reader       │
 │   SearchCache(.cache/search, TTL 300s)        │
 └───────────────────────────────────────────────┘
 ```

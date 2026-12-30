@@ -13,7 +13,7 @@
 
 **HIKARI-D** は、手元の手動データ（`data/*.json`）とネット検索の結果を出典付きでまとめ、TUI で確認・絞り込みしながら、エージェントには **MCP・REST API・Skill（SKILL.md）** の3つの入口で渡すローカル情報ハブです。「個人のメモ・用語集・最新Web情報がAIエージェントから使いにくい」という課題を解決します。TUI を起動すると、同じプロセス内で REST API と MCP（Streamable HTTP）サーバーも設定ポートで待ち受けます。
 
-![HIKARI-D TUI のスクリーンショット](docs/tui-main.png)
+![HIKARI-D TUI のスクリーンショット](docs/tui-main_jp.png)
 
 > ⚠️ **本ソフトウェアは「現状のまま（AS IS）」で提供され、保証は無く、著者は一切の責任を負いません。**
 > 自己責任でご利用ください。詳細は [免責事項](#免責事項-disclaimer) と [LICENSE](./LICENSE) を参照してください。
