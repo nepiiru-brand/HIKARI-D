@@ -1,0 +1,67 @@
+{
+  "server": {
+    "host": "127.0.0.1",
+    "port": 8787,
+    "mcp_path": "/mcp",
+    "api_prefix": "/api",
+    "autostart": true
+  },
+  "providers": {
+    "wikipedia-ja": {
+      "enabled": true,
+      "lang": "ja",
+      "limit": 5
+    },
+    "wikipedia-en": {
+      "enabled": true,
+      "lang": "en",
+      "limit": 5
+    },
+    "google-news": {
+      "enabled": true,
+      "limit": 5,
+      "hl": "ja",
+      "gl": "JP",
+      "ceid": "JP:ja"
+    },
+    "brave": {
+      "enabled": false,
+      "limit": 5,
+      "api_key": "",
+      "search_lang": "",
+      "country": ""
+    },
+    "tavily": {
+      "enabled": false,
+      "limit": 5,
+      "api_key": "",
+      "search_depth": "basic"
+    },
+    "searxng": {
+      "enabled": false,
+      "limit": 5,
+      "base_url": ""
+    }
+  },
+  "manual": {
+    "disabled": []
+  },
+  "timeouts": {
+    "search_sec": 8.0,
+    "fetch_sec": 15.0
+  },
+  "fetch": {
+    "max_chars": 8000,
+    "allow_private": false,
+    "reader": "auto",
+    "jina_endpoint": "https://r.jina.ai/",
+    "jina_api_key": ""
+  },
+  "cache": {
+    "enabled": true,
+    "ttl_sec": 300
+  },
+  "defaults": {
+    "limit": 10
+  }
+}

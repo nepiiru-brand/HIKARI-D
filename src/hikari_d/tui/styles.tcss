@@ -1,0 +1,260 @@
+Screen {
+    layout: vertical;
+    background: $surface;
+    color: $text;
+}
+
+#topbar {
+    height: 1;
+    padding: 0 1;
+    background: $primary;
+    color: $text;
+    text-style: bold;
+    text-wrap: nowrap;
+    text-overflow: ellipsis;
+}
+
+#body {
+    height: 1fr;
+}
+
+#sidebar {
+    width: 31;
+    height: 1fr;
+    background: $panel;
+}
+
+#sidebar-title {
+    height: 1;
+    padding: 0 1;
+    background: $boost;
+    color: $text;
+    text-style: bold;
+}
+
+#sources-list {
+    height: 1fr;
+    background: $panel;
+}
+
+#sources-list ListItem {
+    height: auto;
+    padding: 0 1;
+}
+
+#sources-list ListItem Static, #results-list ListItem Static {
+    text-wrap: nowrap;
+    text-overflow: ellipsis;
+}
+
+#main {
+    width: 1fr;
+    height: 1fr;
+}
+
+#search-row {
+    height: 3;
+    padding: 0 1;
+    align-vertical: middle;
+}
+
+#search-input {
+    width: 1fr;
+}
+
+#status-line {
+    height: auto;
+    max-height: 2;
+    padding: 0 2;
+    color: $text-muted;
+    text-wrap: nowrap;
+    text-overflow: ellipsis;
+}
+
+#content-row {
+    height: 1fr;
+}
+
+#results-pane {
+    width: 1fr;
+    height: 1fr;
+    border: round $primary;
+}
+
+#results-title, #detail-title {
+    height: 1;
+    padding: 0 1;
+    background: $primary;
+    color: $text;
+    text-style: bold;
+}
+
+#results-list {
+    height: 1fr;
+}
+
+#results-list ListItem {
+    height: auto;
+    padding: 0 1;
+}
+
+#results-placeholder {
+    height: 1fr;
+    padding: 1 2;
+    color: $text-muted;
+}
+
+#detail-pane {
+    width: 1fr;
+    height: 1fr;
+    border: round $primary;
+    background: $surface;
+}
+
+#detail-scroll {
+    height: 1fr;
+    padding: 0 1;
+}
+
+#detail {
+    padding: 0 1;
+}
+
+Footer {
+    background: $panel;
+    color: $text;
+}
+
+/* ------------------------------------------------------------------ modals */
+ModalScreen {
+    align: center middle;
+    background: $background 60%;
+}
+
+#confirm-box, #help-box, #editor-box, #settings-box {
+    background: $surface;
+    border: round $primary;
+    padding: 0 1;
+}
+
+#confirm-title, #editor-title, #settings-title, #help-title {
+    height: 1;
+    padding: 0 1;
+    background: $primary;
+    color: $text;
+    text-style: bold;
+}
+
+#confirm-buttons, #editor-buttons, #settings-buttons, #help-buttons {
+    height: 3;
+    align-horizontal: right;
+}
+
+#confirm-buttons Button, #editor-buttons Button, #settings-buttons Button, #help-buttons Button {
+    margin-left: 1;
+}
+
+#confirm-box {
+    width: 64;
+    height: auto;
+    max-width: 92%;
+}
+
+#confirm-message {
+    height: auto;
+    padding: 1 1;
+}
+
+/* editor */
+#editor-box {
+    width: 86;
+    height: 90%;
+    max-width: 96%;
+    max-height: 96%;
+}
+
+#editor-scroll {
+    height: 1fr;
+    padding: 0 1;
+}
+
+#editor-scroll Label {
+    margin-top: 1;
+    color: $text-muted;
+}
+
+#editor-source-hint {
+    height: auto;
+}
+
+#item-content {
+    height: 10;
+    min-height: 5;
+    border: solid $primary;
+}
+
+#editor-error, #settings-error {
+    height: auto;
+    max-height: 3;
+    padding: 0 1;
+    color: $error;
+    text-style: bold;
+}
+
+/* settings */
+#settings-box {
+    width: 88;
+    height: 94%;
+    max-width: 96%;
+    max-height: 96%;
+}
+
+#settings-scroll {
+    height: 1fr;
+    padding: 0 1;
+}
+
+#settings-scroll Label {
+    margin-top: 1;
+    color: $text;
+}
+
+#settings-scroll Label.section {
+    margin-top: 2;
+    padding: 0 1;
+    background: $boost;
+    color: $primary;
+    text-style: bold;
+}
+
+#settings-scroll Checkbox {
+    height: auto;
+    margin-top: 1;
+}
+
+#settings-scroll Select {
+    margin-bottom: 1;
+}
+
+.hint {
+    height: auto;
+    color: $text-muted;
+}
+
+/* help */
+#help-box {
+    width: 94;
+    height: 92%;
+    max-width: 96%;
+    max-height: 96%;
+}
+
+#help-scroll {
+    height: 1fr;
+    padding: 0 1;
+}
+
+#help-body {
+    height: auto;
+    padding: 1 1;
+}

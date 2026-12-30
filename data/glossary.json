@@ -1,0 +1,26 @@
+{
+  "name": "用語集",
+  "description": "このハブでよく使う用語・略語の定義（手動データのサンプル）",
+  "items": [
+    {
+      "id": "mcp",
+      "title": "MCP (Model Context Protocol)",
+      "content": "LLMアプリケーションと外部のツール・データソースを標準化された方法で接続するためのオープンプロトコル。サーバーが tools / resources / prompts を公開し、クライアント（エージェント）がそれらを呼び出す。HIKARI-D では /mcp エンドポイント（Streamable HTTP）と stdio の両方で公開する。",
+      "tags": ["protocol", "ai", "agent"],
+      "url": "https://modelcontextprotocol.io"
+    },
+    {
+      "id": "agent-skill",
+      "title": "Agent Skill (SKILL.md)",
+      "content": "エージェントに特定の手順や知識を教えるためのフォルダ。SKILL.md の YAML frontmatter に必須の name と description を書き、本文に使い方を書く。name は小文字英数字とハイフンのみ・64文字以内、description は1024文字以内。エージェントは最初に name と description だけを読み、必要になったとき本文を読む。",
+      "tags": ["skill", "agent", "documentation"],
+      "url": "https://agentskills.io/specification"
+    },
+    {
+      "id": "streamable-http",
+      "title": "Streamable HTTP",
+      "content": "MCP の標準トランスポート。単一の HTTP エンドポイント（既定は /mcp）で POST / GET / DELETE を扱う。SSE トランスポートは 2025-03-26 のプロトコル改訂で置き換えられた。",
+      "tags": ["mcp", "http", "transport"]
+    }
+  ]
+}

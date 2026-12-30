@@ -1,0 +1,12 @@
+{
+  "name": "メモ",
+  "description": "手動で追加したメモ（TUI の a キーや add_note ツールで追記される）",
+  "items": [
+    {
+      "id": "welcome",
+      "title": "HIKARI-D へようこそ",
+      "content": "このファイルは data/*.json の手動データのサンプルです。TUI の左ペインで出典をオン/オフでき、検索結果は REST API (/api/search)・MCP ツール (search_info)・SKILL.md を通じてエージェントに渡せます。内容を編集したら保存するだけで、次の検索から反映されます。",
+      "tags": ["guide", "sample"]
+    }
+  ]
+}
